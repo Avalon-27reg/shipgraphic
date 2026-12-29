@@ -23,11 +23,11 @@ SOFTWARE.
 -------------------------------------------------------------------------------
 Third-Party Notices
 
-Original ShipGraphic CLI code, offline sanitizer, CDP PNG renderer, examples,
+Original ShipGraphic CLI, offline security guards, CDP PNG renderer, examples,
 and documentation in this repository are licensed under the MIT License above.
-The pre-bundled offline SSR engine in vendor/antv-infographic-ssr.mjs embeds
-@antv/infographic and permissive open-source dependencies (MIT, ISC,
-BSD-3-Clause) itemized in vendor/antv-licenses.json and CREDITS.md. Bundled
-font files in assets/fonts/ are distributed under the SIL Open Font License 1.1
-(assets/fonts/OFL.txt), and scripts/floor-guard.mjs adapts design concepts from
-addyosmani/agent-skills (MIT). Full attributions are listed in CREDITS.md.
+The pre-bundled SSR engine in vendor/antv-infographic-ssr.mjs incorporates
+@antv/infographic and permissive open-source packages (MIT, ISC, BSD) listed in
+vendor/antv-licenses.json and CREDITS.md. Bundled font files in assets/fonts/
+are distributed under the SIL Open Font License 1.1 (assets/fonts/OFL.txt), and
+scripts/floor-guard.mjs adapts design concepts from addyosmani/agent-skills
+(MIT). Full attributions are listed in CREDITS.md.
