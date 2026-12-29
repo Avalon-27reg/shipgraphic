@@ -4,7 +4,7 @@
 
 ## Layout
 
-- `bin/shipgraphic.mjs`, `src/{cli,render,validate,png-cdp,offline-guard}.mjs`: Preflight check, CLI commands (`render`, `examples`, `templates`), fail-closed DSL/JSON validation, strict offline `fetch` blocker, attribute-context SVG sanitizer, CSP HTML5 builder, and zero-dependency CDP PNG renderer.
+- `bin/shipgraphic.mjs`, `src/{cli,render,validate,png-cdp}.mjs`: Preflight check, CLI commands (`render`, `examples`, `templates`), fail-closed DSL/JSON validation, strict offline `fetch` blocker, attribute-context SVG sanitizer, CSP HTML5 builder, and zero-dependency CDP PNG renderer.
 - `vendor/antv-infographic-ssr.mjs`, `vendor/antv-licenses.json`: Pre-bundled offline SSR engine built from `@antv/infographic` via `scripts/build-vendor.mjs` (`0` runtime npm dependencies) and deterministic bundle license map.
 - `assets/fonts/`: Embedded `Montserrat` variable fonts (`montserrat-latin-wght.woff2`, `montserrat-cyrillic-wght.woff2`) and `OFL.txt` (`SIL Open Font License 1.1`).
 - `examples/{en,ru}/{funnel,architecture,compare,roadmap,pyramid,orgchart}.dsl`: Built-in bilingual example specs (`0` Cyrillic in `examples/en/`; `0` `U+2014` in `examples/ru/`).

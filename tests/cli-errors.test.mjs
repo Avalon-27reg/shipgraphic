@@ -190,3 +190,45 @@ test("missing browser exits 1 with 0 empty PNGs on --format png, and saves valid
     }
   }
 });
+
+test("input directory with subdirectory sub.dsl/ or broken symlink bad.dsl and empty --chrome-path fail fast with exit 2", () => {
+  // 1. Directory containing a nested folder named sub.dsl/
+  const dirWithSubdir = path.join(ws.root, "dir-with-sub-dsl");
+  fs.mkdirSync(path.join(dirWithSubdir, "sub.dsl"), { recursive: true });
+  const outSubdir = path.join(ws.root, "out-sub-dsl");
+  const t0 = performance.now();
+  const resSubdir = runCli(ws, ["render", dirWithSubdir, "--out", outSubdir]);
+  assertFastExit2(resSubdir, outSubdir, "dir-with-sub.dsl-folder");
+  assert.ok(performance.now() - t0 < 1000);
+
+  // 2. Directory containing a broken symlink bad.dsl
+  if (process.platform !== "win32") {
+    const dirWithBrokenLink = path.join(ws.root, "dir-with-broken-symlink");
+    fs.mkdirSync(dirWithBrokenLink, { recursive: true });
+    fs.symlinkSync(path.join(dirWithBrokenLink, "missing-target.dsl"), path.join(dirWithBrokenLink, "bad.dsl"));
+    const outBrokenLink = path.join(ws.root, "out-broken-symlink");
+    const t1 = performance.now();
+    const resBrokenLink = runCli(ws, ["render", dirWithBrokenLink, "--out", outBrokenLink]);
+    assertFastExit2(resBrokenLink, outBrokenLink, "dir-with-broken-symlink");
+    assert.ok(performance.now() - t1 < 1000);
+  }
+
+  // 3. Explicit empty or whitespace --chrome-path "" / "   "
+  for (const [idx, badChrome] of ["", "   "].entries()) {
+    const outEmptyChrome = path.join(ws.root, `out-empty-chrome-${idx}`);
+    const t2 = performance.now();
+    const resEmptyChrome = runCli(ws, [
+      "render",
+      "--example",
+      "funnel",
+      "--format",
+      "png",
+      "--chrome-path",
+      badChrome,
+      "--out",
+      outEmptyChrome
+    ]);
+    assertFastExit2(resEmptyChrome, outEmptyChrome, `empty-chrome-path-${idx}`);
+    assert.ok(performance.now() - t2 < 1000);
+  }
+});

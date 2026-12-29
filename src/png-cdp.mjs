@@ -97,16 +97,20 @@ function searchPuppeteerCache(cacheRoot) {
   return null;
 }
 
-export function resolveChromeBinary(explicitChromePath = "") {
+export function resolveChromeBinary(explicitChromePath = null) {
   const browserHelp = [
     "Install Google Chrome / Chromium or cache a headless browser via:",
     "  npx playwright install chromium",
     "Or pass --chrome-path /path/to/chrome (or set CHROME_PATH)."
   ].join("\n");
 
-  // 1. --chrome-path CLI flag (fail closed if explicitly provided and missing)
-  if (explicitChromePath && String(explicitChromePath).trim()) {
-    const resolved = path.resolve(String(explicitChromePath).trim());
+  // 1. --chrome-path CLI flag (fail closed if explicitly provided as empty/whitespace or missing)
+  if (explicitChromePath !== null && explicitChromePath !== undefined) {
+    const trimmed = String(explicitChromePath).trim();
+    if (!trimmed) {
+      throw new RuntimeRenderError(`Flag --chrome-path must not be empty.\n${browserHelp}`);
+    }
+    const resolved = path.resolve(trimmed);
     if (isExecutableFile(resolved)) {
       return resolved;
     }
@@ -475,7 +479,7 @@ export async function renderPngsWithCdp(
   {
     outDir,
     scale = 2,
-    chromePath = "",
+    chromePath = null,
     noSandbox = false,
     fontCss = getEmbeddedMontserratCss(),
     onLog = () => {}

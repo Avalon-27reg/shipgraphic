@@ -170,21 +170,46 @@ export function resolveInputFiles({ inputPath, example, lang, packageRoot }) {
   }
 
   const resolved = path.resolve(inputPath);
-  if (!fs.existsSync(resolved)) {
-    throw new CliUsageError(`Input path does not exist: ${inputPath}`);
+  let st;
+  try {
+    st = fs.statSync(resolved);
+  } catch {
+    throw new CliUsageError(`Input path does not exist or cannot be accessed: ${inputPath}`);
   }
-  const st = fs.statSync(resolved);
   if (st.isDirectory()) {
-    const files = fs
-      .readdirSync(resolved)
+    let entryNames;
+    try {
+      entryNames = fs.readdirSync(resolved);
+    } catch (err) {
+      throw new CliUsageError(
+        `Cannot read input directory "${inputPath}": ${err instanceof Error ? err.message : String(err)}`
+      );
+    }
+    const candidates = entryNames
       .filter((name) => SPEC_EXTENSIONS.has(path.extname(name).toLowerCase()))
-      .sort()
-      .map((name) => path.join(resolved, name));
-    if (files.length === 0) {
+      .sort();
+    if (candidates.length === 0) {
       throw new CliUsageError(
         `Directory contains no .dsl, .txt, or .json specification files: ${inputPath}`
       );
     }
+    const files = candidates.map((name) => {
+      const candidatePath = path.join(resolved, name);
+      let entryStat;
+      try {
+        entryStat = fs.statSync(candidatePath);
+      } catch (err) {
+        throw new CliUsageError(
+          `Cannot access specification entry "${name}" in ${inputPath}: ${err instanceof Error ? err.message : String(err)}`
+        );
+      }
+      if (!entryStat.isFile()) {
+        throw new CliUsageError(
+          `Specification entry "${name}" in ${inputPath} is not a regular file.`
+        );
+      }
+      return candidatePath;
+    });
     return files;
   }
   if (!st.isFile()) {

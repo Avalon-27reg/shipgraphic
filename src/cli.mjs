@@ -45,7 +45,7 @@ function parseRenderArgs(argv) {
   let scaleRaw = "2";
   let title = "";
   let lang = "en";
-  let chromePath = "";
+  let chromePath = null;
   let noSandbox = false;
 
   for (let i = 0; i < argv.length; i += 1) {
@@ -70,6 +70,9 @@ function parseRenderArgs(argv) {
       i += 1;
     } else if (arg === "--chrome-path") {
       chromePath = takeFlagValue(argv, i, arg);
+      if (!chromePath.trim()) {
+        throw new CliUsageError("Flag --chrome-path must not be empty.");
+      }
       i += 1;
     } else if (arg === "--no-sandbox") {
       noSandbox = true;

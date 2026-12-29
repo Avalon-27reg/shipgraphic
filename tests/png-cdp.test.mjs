@@ -167,3 +167,9 @@ test("CDP Fetch.requestPaused blocks external HTTP/HTTPS/file requests inside he
   assert.deepEqual(profilesAfter, [], "Expected 0 leftover temp profiles after error");
   assert.deepEqual(listShipgraphicChromiumProcesses(), [], "Expected 0 leftover Chromium processes after error");
 });
+
+test("resolveChromeBinary fails closed on explicit empty or whitespace chromePath without falling back to system browsers", async () => {
+  const { resolveChromeBinary } = await import("../src/png-cdp.mjs");
+  assert.throws(() => resolveChromeBinary(""), /empty|--chrome-path/i);
+  assert.throws(() => resolveChromeBinary("   "), /empty|--chrome-path/i);
+});
