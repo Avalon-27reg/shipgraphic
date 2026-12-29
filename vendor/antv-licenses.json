@@ -1,0 +1,487 @@
+{
+  "BSD-2-Clause": [
+    {
+      "name": "css-select",
+      "version": "7.0.0",
+      "license": "BSD-2-Clause",
+      "author": "Felix Boehm <me@feedic.com>",
+      "repository": "git://github.com/fb55/css-select"
+    },
+    {
+      "name": "css-what",
+      "version": "8.0.0",
+      "license": "BSD-2-Clause",
+      "author": "Felix Böhm <me@feedic.com> (http://feedic.com)",
+      "repository": "https://github.com/fb55/css-what"
+    },
+    {
+      "name": "domelementtype",
+      "version": "2.3.0",
+      "license": "BSD-2-Clause",
+      "author": "Felix Boehm <me@feedic.com>",
+      "repository": "git://github.com/fb55/domelementtype"
+    },
+    {
+      "name": "domelementtype",
+      "version": "3.0.0",
+      "license": "BSD-2-Clause",
+      "author": "Felix Boehm <me@feedic.com>",
+      "repository": "git://github.com/fb55/domelementtype"
+    },
+    {
+      "name": "domhandler",
+      "version": "5.0.3",
+      "license": "BSD-2-Clause",
+      "author": "Felix Boehm <me@feedic.com>",
+      "repository": "git://github.com/fb55/domhandler"
+    },
+    {
+      "name": "domhandler",
+      "version": "6.0.1",
+      "license": "BSD-2-Clause",
+      "author": "Felix Boehm <me@feedic.com>",
+      "repository": "git://github.com/fb55/domhandler"
+    },
+    {
+      "name": "domutils",
+      "version": "3.2.2",
+      "license": "BSD-2-Clause",
+      "author": "Felix Boehm <me@feedic.com>",
+      "repository": "git://github.com/fb55/domutils"
+    },
+    {
+      "name": "domutils",
+      "version": "4.0.2",
+      "license": "BSD-2-Clause",
+      "author": "Felix Boehm <me@feedic.com>",
+      "repository": "git://github.com/fb55/domutils"
+    },
+    {
+      "name": "entities",
+      "version": "4.5.0",
+      "license": "BSD-2-Clause",
+      "author": "Felix Boehm <me@feedic.com>",
+      "repository": "git://github.com/fb55/entities"
+    },
+    {
+      "name": "entities",
+      "version": "7.0.1",
+      "license": "BSD-2-Clause",
+      "author": "Felix Boehm <me@feedic.com>",
+      "repository": "https://github.com/fb55/entities"
+    },
+    {
+      "name": "entities",
+      "version": "8.0.0",
+      "license": "BSD-2-Clause",
+      "author": "Felix Boehm <me@feedic.com>",
+      "repository": "https://github.com/fb55/entities"
+    },
+    {
+      "name": "nth-check",
+      "version": "3.0.1",
+      "license": "BSD-2-Clause",
+      "author": "Felix Boehm <me@feedic.com>",
+      "repository": "https://github.com/fb55/nth-check"
+    }
+  ],
+  "BSD-3-Clause": [
+    {
+      "name": "d3-ease",
+      "version": "3.0.1",
+      "license": "BSD-3-Clause",
+      "author": "Mike Bostock",
+      "repository": "https://github.com/d3/d3-ease"
+    },
+    {
+      "name": "source-map-js",
+      "version": "1.2.1",
+      "license": "BSD-3-Clause",
+      "author": "Valentin 7rulnik Semirulnik <v7rulnik@gmail.com>",
+      "repository": "7rulnik/source-map-js"
+    }
+  ],
+  "ISC": [
+    {
+      "name": "boolbase",
+      "version": "2.0.0",
+      "license": "ISC",
+      "author": "Felix Boehm <me@feedic.com>",
+      "repository": "https://github.com/fb55/boolbase"
+    },
+    {
+      "name": "d3-array",
+      "version": "3.2.4",
+      "license": "ISC",
+      "author": "Mike Bostock",
+      "repository": "https://github.com/d3/d3-array"
+    },
+    {
+      "name": "d3-axis",
+      "version": "3.0.0",
+      "license": "ISC",
+      "author": "Mike Bostock",
+      "repository": "https://github.com/d3/d3-axis"
+    },
+    {
+      "name": "d3-brush",
+      "version": "3.0.0",
+      "license": "ISC",
+      "author": "Mike Bostock",
+      "repository": "https://github.com/d3/d3-brush"
+    },
+    {
+      "name": "d3-chord",
+      "version": "3.0.1",
+      "license": "ISC",
+      "author": "Mike Bostock",
+      "repository": "https://github.com/d3/d3-chord"
+    },
+    {
+      "name": "d3-color",
+      "version": "3.1.0",
+      "license": "ISC",
+      "author": "Mike Bostock",
+      "repository": "https://github.com/d3/d3-color"
+    },
+    {
+      "name": "d3-contour",
+      "version": "4.0.2",
+      "license": "ISC",
+      "author": "Mike Bostock",
+      "repository": "https://github.com/d3/d3-contour"
+    },
+    {
+      "name": "d3-delaunay",
+      "version": "6.0.4",
+      "license": "ISC",
+      "author": "Mike Bostock",
+      "repository": "https://github.com/d3/d3-delaunay"
+    },
+    {
+      "name": "d3-dispatch",
+      "version": "3.0.1",
+      "license": "ISC",
+      "author": "Mike Bostock",
+      "repository": "https://github.com/d3/d3-dispatch"
+    },
+    {
+      "name": "d3-drag",
+      "version": "3.0.0",
+      "license": "ISC",
+      "author": "Mike Bostock",
+      "repository": "https://github.com/d3/d3-drag"
+    },
+    {
+      "name": "d3-dsv",
+      "version": "3.0.1",
+      "license": "ISC",
+      "author": "Mike Bostock",
+      "repository": "https://github.com/d3/d3-dsv"
+    },
+    {
+      "name": "d3-fetch",
+      "version": "3.0.1",
+      "license": "ISC",
+      "author": "Mike Bostock",
+      "repository": "https://github.com/d3/d3-fetch"
+    },
+    {
+      "name": "d3-force",
+      "version": "3.0.0",
+      "license": "ISC",
+      "author": "Mike Bostock",
+      "repository": "https://github.com/d3/d3-force"
+    },
+    {
+      "name": "d3-format",
+      "version": "3.1.2",
+      "license": "ISC",
+      "author": "Mike Bostock",
+      "repository": "https://github.com/d3/d3-format"
+    },
+    {
+      "name": "d3-geo",
+      "version": "3.1.1",
+      "license": "ISC",
+      "author": "Mike Bostock",
+      "repository": "https://github.com/d3/d3-geo"
+    },
+    {
+      "name": "d3-hierarchy",
+      "version": "3.1.2",
+      "license": "ISC",
+      "author": "Mike Bostock",
+      "repository": "https://github.com/d3/d3-hierarchy"
+    },
+    {
+      "name": "d3-interpolate",
+      "version": "3.0.1",
+      "license": "ISC",
+      "author": "Mike Bostock",
+      "repository": "https://github.com/d3/d3-interpolate"
+    },
+    {
+      "name": "d3-path",
+      "version": "3.1.0",
+      "license": "ISC",
+      "author": "Mike Bostock",
+      "repository": "https://github.com/d3/d3-path"
+    },
+    {
+      "name": "d3-polygon",
+      "version": "3.0.1",
+      "license": "ISC",
+      "author": "Mike Bostock",
+      "repository": "https://github.com/d3/d3-polygon"
+    },
+    {
+      "name": "d3-quadtree",
+      "version": "3.0.1",
+      "license": "ISC",
+      "author": "Mike Bostock",
+      "repository": "https://github.com/d3/d3-quadtree"
+    },
+    {
+      "name": "d3-random",
+      "version": "3.0.1",
+      "license": "ISC",
+      "author": "Mike Bostock",
+      "repository": "https://github.com/d3/d3-random"
+    },
+    {
+      "name": "d3-scale-chromatic",
+      "version": "3.1.0",
+      "license": "ISC",
+      "author": "Mike Bostock",
+      "repository": "https://github.com/d3/d3-scale-chromatic"
+    },
+    {
+      "name": "d3-scale",
+      "version": "4.0.2",
+      "license": "ISC",
+      "author": "Mike Bostock",
+      "repository": "https://github.com/d3/d3-scale"
+    },
+    {
+      "name": "d3-selection",
+      "version": "3.0.0",
+      "license": "ISC",
+      "author": "Mike Bostock",
+      "repository": "https://github.com/d3/d3-selection"
+    },
+    {
+      "name": "d3-shape",
+      "version": "3.2.0",
+      "license": "ISC",
+      "author": "Mike Bostock",
+      "repository": "https://github.com/d3/d3-shape"
+    },
+    {
+      "name": "d3-time-format",
+      "version": "4.1.0",
+      "license": "ISC",
+      "author": "Mike Bostock",
+      "repository": "https://github.com/d3/d3-time-format"
+    },
+    {
+      "name": "d3-time",
+      "version": "3.1.0",
+      "license": "ISC",
+      "author": "Mike Bostock",
+      "repository": "https://github.com/d3/d3-time"
+    },
+    {
+      "name": "d3-timer",
+      "version": "3.0.1",
+      "license": "ISC",
+      "author": "Mike Bostock",
+      "repository": "https://github.com/d3/d3-timer"
+    },
+    {
+      "name": "d3-transition",
+      "version": "3.0.1",
+      "license": "ISC",
+      "author": "Mike Bostock",
+      "repository": "https://github.com/d3/d3-transition"
+    },
+    {
+      "name": "d3-zoom",
+      "version": "3.0.0",
+      "license": "ISC",
+      "author": "Mike Bostock",
+      "repository": "https://github.com/d3/d3-zoom"
+    },
+    {
+      "name": "d3",
+      "version": "7.9.0",
+      "license": "ISC",
+      "author": "Mike Bostock",
+      "repository": "https://github.com/d3/d3"
+    },
+    {
+      "name": "delaunator",
+      "version": "5.1.0",
+      "license": "ISC",
+      "author": "Vladimir Agafonkin",
+      "repository": "https://github.com/mapbox/delaunator"
+    },
+    {
+      "name": "internmap",
+      "version": "2.0.3",
+      "license": "ISC",
+      "author": "Mike Bostock",
+      "repository": "https://github.com/mbostock/internmap"
+    },
+    {
+      "name": "linkedom",
+      "version": "0.18.13",
+      "license": "ISC",
+      "author": "Andrea Giammarchi",
+      "repository": "https://github.com/WebReflection/linkedom"
+    },
+    {
+      "name": "picocolors",
+      "version": "1.1.1",
+      "license": "ISC",
+      "author": "Alexey Raspopov",
+      "repository": "alexeyraspopov/picocolors"
+    },
+    {
+      "name": "uhyphen",
+      "version": "0.2.0",
+      "license": "ISC",
+      "author": "Andrea Giammarchi",
+      "repository": "https://github.com/WebReflection/uhyphen"
+    }
+  ],
+  "MIT": [
+    {
+      "name": "@antv/hierarchy",
+      "version": "0.7.1",
+      "license": "MIT",
+      "author": "https://github.com/orgs/antvis/people",
+      "repository": "https://github.com/antvis/hierarchy"
+    },
+    {
+      "name": "@antv/infographic",
+      "version": "0.2.19",
+      "license": "MIT",
+      "author": "Aarebecca",
+      "repository": "https://github.com/antvis/Infographic"
+    },
+    {
+      "name": "@antv/layout",
+      "version": "2.0.0",
+      "license": "MIT",
+      "author": "antv",
+      "repository": "https://github.com/antvis/layout"
+    },
+    {
+      "name": "cssom",
+      "version": "0.5.0",
+      "license": "MIT",
+      "author": "Nikita Vasilyev <me@elv1s.ru>",
+      "repository": "NV/CSSOM"
+    },
+    {
+      "name": "culori",
+      "version": "4.0.2",
+      "license": "MIT",
+      "author": "Dan Burzo <dan@danburzo.ro>",
+      "repository": "https://github.com/Evercoder/culori"
+    },
+    {
+      "name": "dom-serializer",
+      "version": "2.0.0",
+      "license": "MIT",
+      "author": "Felix Boehm <me@feedic.com>",
+      "repository": "git://github.com/cheeriojs/dom-serializer"
+    },
+    {
+      "name": "dom-serializer",
+      "version": "3.1.1",
+      "license": "MIT",
+      "author": "Felix Boehm <me@feedic.com>",
+      "repository": "git://github.com/cheeriojs/dom-serializer"
+    },
+    {
+      "name": "eventemitter3",
+      "version": "5.0.4",
+      "license": "MIT",
+      "author": "Arnout Kazemier",
+      "repository": "git://github.com/primus/eventemitter3"
+    },
+    {
+      "name": "flru",
+      "version": "1.0.2",
+      "license": "MIT",
+      "author": "Luke Edwards",
+      "repository": "lukeed/flru"
+    },
+    {
+      "name": "htmlparser2",
+      "version": "10.1.0",
+      "license": "MIT",
+      "author": "Felix Boehm <me@feedic.com>",
+      "repository": "git://github.com/fb55/htmlparser2"
+    },
+    {
+      "name": "lodash-es",
+      "version": "4.18.1",
+      "license": "MIT",
+      "author": "John-David Dalton <john.david.dalton@gmail.com>",
+      "repository": "lodash/lodash"
+    },
+    {
+      "name": "measury",
+      "version": "0.1.5",
+      "license": "MIT",
+      "repository": "https://github.com/Aarebecca/measury"
+    },
+    {
+      "name": "nanoid",
+      "version": "3.3.15",
+      "license": "MIT",
+      "author": "Andrey Sitnik <andrey@sitnik.ru>",
+      "repository": "ai/nanoid"
+    },
+    {
+      "name": "postcss",
+      "version": "8.5.16",
+      "license": "MIT",
+      "author": "Andrey Sitnik <andrey@sitnik.es>",
+      "repository": "postcss/postcss"
+    },
+    {
+      "name": "roughjs",
+      "version": "4.6.6",
+      "license": "MIT",
+      "author": "Preet Shihn <preetshihn@gmail.com>",
+      "repository": "https://github.com/pshihn/rough"
+    },
+    {
+      "name": "round-polygon",
+      "version": "0.6.7",
+      "license": "MIT",
+      "author": "Sergey Borovikov",
+      "repository": "https://github.com/foretoo/round-polygon"
+    },
+    {
+      "name": "tinycolor2",
+      "version": "1.6.0",
+      "license": "MIT",
+      "author": "Brian Grinstead <briangrinstead@gmail.com> (http://briangrinstead.com)",
+      "repository": "https://github.com/bgrins/TinyColor"
+    }
+  ],
+  "Unlicense": [
+    {
+      "name": "robust-predicates",
+      "version": "3.0.3",
+      "license": "Unlicense",
+      "author": "Vladimir Agafonkin",
+      "repository": "https://github.com/mourner/robust-predicates"
+    }
+  ]
+}

@@ -1,0 +1,70 @@
+{
+  "schemaVersion": 1,
+  "name": "shipgraphic-release-policy",
+  "requireZeroDependencies": true,
+  "requireValidPackageLicense": true,
+  "forbiddenPathPatterns": [
+    {
+      "name": "excluded_proprietary_or_club_skill_path",
+      "regex": "(?:^|/)(?:[a]nti-ii-redaktor|[a]utocut|[a]vtor-dzena|[k]z-donor|[k]z-humanizer|[v]iralex-video|[y]outube-auto-edit)(?:/|$)",
+      "flags": "i"
+    },
+    {
+      "name": "excluded_skill_dir_pdf_pptx_synced",
+      "regex": "(?:^|/)(?:skills|codex-overlays|skill-assets)/(?:[p]df|[p]ptx|[s]ynced)(?:/|$)",
+      "flags": "i"
+    },
+    {
+      "name": "excluded_course_materials_path",
+      "regex": "(?:^|/)[a]i-clone/materials/[s]mislocod(?:/|$)|(?:^|/)[m]aterials/[s]mislocod(?:/|$)",
+      "flags": "i"
+    },
+    {
+      "name": "excluded_private_mastery_domain_path",
+      "regex": "(?:^|/)(?:[e]nglish-learning|[t]eaching-children|[v]astu|[r]ussian_law|[r]u-digital-compliance|[p]rocess-safety)(?:/|$)",
+      "flags": "i"
+    }
+  ],
+  "forbiddenContentPatterns": [
+    {
+      "name": "abs_home_linux",
+      "regex": "(?:^|[^A-Za-z0-9_])/[h]ome/[A-Za-z0-9._-]+"
+    },
+    {
+      "name": "abs_home_macos",
+      "regex": "(?:^|[^A-Za-z0-9_])/[U]sers/[A-Za-z0-9._-]+"
+    },
+    {
+      "name": "private_ipv4_10",
+      "regex": "(?:^|[^0-9.])1[0]\\.(?:25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)\\.(?:25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)\\.(?:25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)(?=$|[^0-9.])"
+    },
+    {
+      "name": "private_ipv4_192",
+      "regex": "(?:^|[^0-9.])19[2]\\.168\\.(?:25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)\\.(?:25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)(?=$|[^0-9.])"
+    },
+    {
+      "name": "private_ipv4_172",
+      "regex": "(?:^|[^0-9.])17[2]\\.(?:1[6-9]|2\\d|3[01])\\.(?:25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)\\.(?:25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)(?=$|[^0-9.])"
+    },
+    {
+      "name": "closed_skill_marker_name",
+      "regex": "\\b(?:[a]nti-ii-redaktor|[a]utocut|[a]vtor-dzena|[k]z-donor|[k]z-humanizer|[v]iralex-video|[y]outube-auto-edit)\\b",
+      "flags": "i"
+    },
+    {
+      "name": "closed_skill_marker_catalog",
+      "regex": "\\b[v]iralex(?:[\\s-]+club)?\\b|\\b[s]mislocod\\b|\\b[t]ak-ne-govoryat\\.md\\b",
+      "flags": "i"
+    },
+    {
+      "name": "closed_skill_marker_all_rights_reserved",
+      "regex": "[A]nthropic[^\\n]{0,80}All\\s+rights\\s+reserved|All\\s+rights\\s+reserved[^\\n]{0,80}[A]nthropic",
+      "flags": "i"
+    },
+    {
+      "name": "closed_skill_path_ref_pdf_pptx_synced",
+      "regex": "(?:\\.claude|\\.codex|\\.agents)/skills/(?:[p]df|[p]ptx|[s]ynced)(?:/|\\b)|(?:codex-overlays|skill-assets)/(?:[p]df|[p]ptx|[s]ynced)(?:/|\\b)",
+      "flags": "i"
+    }
+  ]
+}

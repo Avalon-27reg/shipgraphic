@@ -1,0 +1,4 @@
+interface:
+  display_name: "ShipGraphic Infographic Studio"
+  short_description: "Zero-dependency offline DSL to vector SVG, strict-CSP HTML, and crisp PNG infographics"
+  default_prompt: "Use $shipgraphic to choose a verified template from references/SYNTAX.md, author a clean .dsl specification from verified project facts, and render offline SVG, HTML, or PNG infographics."

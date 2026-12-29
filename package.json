@@ -1,0 +1,41 @@
+{
+  "name": "shipgraphic",
+  "version": "1.0.0",
+  "description": "Zero-dependency offline vector SVG, HTML, and PNG infographic studio CLI driven from a compact text DSL.",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22.4.0"
+  },
+  "bin": {
+    "shipgraphic": "./bin/shipgraphic.mjs"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Avalon-27reg/shipgraphic.git"
+  },
+  "files": [
+    "bin/",
+    "src/",
+    "vendor/",
+    "assets/",
+    "docs/",
+    "skills/",
+    "examples/",
+    "CREDITS.md",
+    "LICENSE",
+    "README*.md"
+  ],
+  "dependencies": {},
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  },
+  "scripts": {
+    "test": "node --test tests/*.test.mjs",
+    "build:vendor": "node scripts/build-vendor.mjs",
+    "check:oss-hygiene": "node scripts/oss-hygiene-check.mjs --policy .oss-policy.json --licenses-json vendor/antv-licenses.json",
+    "check:release-hygiene": "node scripts/oss-hygiene-check.mjs --full-history --policy .oss-policy.json --licenses-json vendor/antv-licenses.json --require-private-patterns",
+    "check:floor-guard": "node scripts/floor-guard.mjs",
+    "prepublishOnly": "npm test && node scripts/oss-hygiene-check.mjs --policy .oss-policy.json --licenses-json vendor/antv-licenses.json"
+  }
+}

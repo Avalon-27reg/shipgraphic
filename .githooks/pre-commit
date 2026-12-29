@@ -1,0 +1,70 @@
+#!/usr/bin/env sh
+# .githooks/pre-commit - block commits that stage .env files, private keys, or secret tokens.
+# Activated via: git config --local core.hooksPath .githooks
+#
+# Exit codes:
+#   0 - clean, allow commit
+#   1 - secret or forbidden file detected, abort commit
+
+set -e
+
+STAGED=$(git diff --cached --name-only --diff-filter=ACMRT)
+if [ -z "$STAGED" ]; then
+  exit 0
+fi
+
+REPO_ROOT=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
+
+# Primary path: delegate staged path + added-line scanning to unified oss-hygiene-check.mjs
+if command -v node >/dev/null 2>&1 && [ -f "$REPO_ROOT/scripts/oss-hygiene-check.mjs" ]; then
+  set -- --staged
+  if [ -f "$REPO_ROOT/.oss-policy.json" ]; then
+    set -- "$@" --policy "$REPO_ROOT/.oss-policy.json"
+  fi
+  if [ -f "$REPO_ROOT/vendor/antv-licenses.json" ]; then
+    set -- "$@" --licenses-json "$REPO_ROOT/vendor/antv-licenses.json"
+  fi
+  PRIV_DIR="${XDG_CONFIG_HOME:-$HOME/.config}"
+  if [ -f "$PRIV_DIR/shipsense/private-patterns.txt" ]; then
+    set -- "$@" --require-private-patterns
+  fi
+  exec node "$REPO_ROOT/scripts/oss-hygiene-check.mjs" "$@"
+fi
+
+# Lightweight POSIX shell fallback when Node.js or scripts/oss-hygiene-check.mjs is unavailable
+red()    { printf "\033[31m%s\033[0m\n" "$*" >&2; }
+yellow() { printf "\033[33m%s\033[0m\n" "$*" >&2; }
+
+FAILED=0
+
+FILTERED_STAGED=$(printf "%s\n" "$STAGED" | grep -Ev '(^|/)\.env\.(example|sample|template)$' || true)
+if [ -n "$FILTERED_STAGED" ]; then
+  ENV_HITS=$(printf "%s\n" "$FILTERED_STAGED" | grep -Ei '(^|/)\.env($|\.|/)|(^|/)id_(rsa|ed25519|ecdsa|dsa)($|\.)|\.(pem|key|p12|pfx)$|(^|/)secrets\.(yml|yaml|json)$' || true)
+  if [ -n "$ENV_HITS" ]; then
+    red "[pre-commit] BLOCKED: staged secret or environment file detected:"
+    printf "%s\n" "$ENV_HITS" | sed 's/^/  - /' >&2
+    yellow "[pre-commit] Keep real .env and private key files in .gitignore (only .env.example/.sample/.template belong in git)."
+    FAILED=1
+  fi
+fi
+
+ADDED_LINES=$(git diff --cached -U0 --no-color | grep -E '^\+[^+]' || true)
+if [ -n "$ADDED_LINES" ]; then
+  P_AI="sk-ant-[A-Za-z0-9_-]{20,}|sk-(proj-|live-|svcacct-)?[A-Za-z0-9_-]{20,}"
+  P_CLOUD="AKIA[0-9A-Z]{16}|ASIA[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{20,}"
+  P_SCM="gh[pousr]_[A-Za-z0-9_]{20,}|github_pat_[A-Za-z0-9_]{20,}|xox[aboprs]-[A-Za-z0-9-]{10,}|[0-9]{8,10}:[A-Za-z0-9_-]{35}"
+  P_KEY="-----BEGIN (RSA |OPENSSH |EC |DSA |PRIVATE )?PRIVATE KEY-----|eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}"
+  SECRET_HITS=$(printf "%s\n" "$ADDED_LINES" | grep -En "${P_AI}|${P_CLOUD}|${P_SCM}|${P_KEY}" || true)
+  if [ -n "$SECRET_HITS" ]; then
+    HIT_COUNT=$(printf "%s\n" "$SECRET_HITS" | wc -l | tr -d ' ')
+    red "[pre-commit] BLOCKED: secret-like token pattern detected in staged additions (${HIT_COUNT} matching line(s); values redacted)."
+    yellow "[pre-commit] Revoke any exposed credential and unstage with: git restore --staged <file>"
+    FAILED=1
+  fi
+fi
+
+if [ "$FAILED" -ne 0 ]; then
+  exit 1
+fi
+
+exit 0
