@@ -451,3 +451,101 @@ test("Round 2 E2E and unit regression: XML namespace prefixes, <desc><style/> di
     /__pwned|evil\.example|<s:script|<h:script|<s:style|<style\/>|srcset=|image-set\(|x:href=/i
   );
 });
+
+test("Round 3 Blocker 1 & 2: preserves url(##...) gradients and url(#drop-shadow-#...) filters across pyramid/compare and all 7 families, and scrubs entities + nested <?xml?> in <svg><style>", async () => {
+  const { loadVendorEngine, renderSingleSpecToSvg, sanitizeSvg } = await import("../src/render.mjs");
+  const vendor = await loadVendorEngine();
+
+  const countMatches = (str, re) => (str.match(re) || []).length;
+
+  // 1. Built-in pyramid.dsl and compare.dsl (EN & RU) must preserve 100% of url(##...) gradients
+  for (const rel of [
+    "examples/en/pyramid.dsl",
+    "examples/en/compare.dsl",
+    "examples/ru/pyramid.dsl",
+    "examples/ru/compare.dsl"
+  ]) {
+    const dsl = fs.readFileSync(path.join(ws ? path.resolve(import.meta.dirname, "..") : ".", rel), "utf8").trim();
+    const rawSvg = await vendor.renderToString(dsl);
+    const rendered = await renderSingleSpecToSvg({ id: path.basename(rel, ".dsl"), dsl });
+
+    const rawGrads = countMatches(rawSvg, /<linearGradient\b/g);
+    const cleanGrads = countMatches(rendered.svg, /<linearGradient\b/g);
+    const rawUrlRefs = countMatches(rawSvg, /url\(#/g);
+    const cleanUrlRefs = countMatches(rendered.svg, /url\(#/g);
+
+    assert.ok(rawGrads > 0, `Expected linearGradient in raw ${rel}`);
+    assert.ok(rawUrlRefs > 0, `Expected url(#...) references in raw ${rel}`);
+    assert.equal(cleanGrads, rawGrads, `Lost linearGradient definitions in ${rel}`);
+    assert.equal(cleanUrlRefs, rawUrlRefs, `Lost url(##...) gradient/filter references in ${rel}`);
+    assert.match(rendered.svg, /fill="url\(##/, `Expected fill="url(##...)" preserved in ${rel}`);
+  }
+
+  // 2. Sample templates across all 7 template families (including *-badge-card and *-pill-badge with drop-shadow-#...)
+  const familySpecs = [
+    {
+      family: "sequence",
+      dsl: "infographic sequence-pyramid-simple\ndata\n  title Seq\n  items\n    - label Tier 1\n    - label Tier 2"
+    },
+    {
+      family: "list",
+      dsl: "infographic list-grid-badge-card\ndata\n  title List\n  items\n    - label Card A\n      desc Detail A\n    - label Card B\n      desc Detail B"
+    },
+    {
+      family: "compare",
+      dsl: "infographic compare-hierarchy-left-right-circle-node-pill-badge\ndata\n  title Compare\n  compares\n    - label Left\n      children\n        - label L1\n    - label Right\n      children\n        - label R1"
+    },
+    {
+      family: "hierarchy",
+      dsl: "infographic hierarchy-tree-curved-line-badge-card\ndata\n  title Tree\n  root\n    label Root\n    children\n      - label Child A\n      - label Child B"
+    },
+    {
+      family: "relation",
+      dsl: "infographic relation-dagre-flow-lr-badge-card\ndata\n  title Flow\n  nodes\n    - id a\n      label Node A\n    - id b\n      label Node B\n  relations\n    - from a\n      to b\n      label link"
+    },
+    {
+      family: "quadrant",
+      dsl: "infographic compare-quadrant-quarter-simple-card\ndata\n  title Quadrant\n  compares\n    - label Q1\n    - label Q2\n    - label Q3\n    - label Q4"
+    },
+    {
+      family: "chart",
+      dsl: "infographic chart-pie-pill-badge\ndata\n  title Chart\n  values\n    - label Alpha\n      value 60\n    - label Beta\n      value 40"
+    }
+  ];
+
+  for (const sample of familySpecs) {
+    const rawSvg = await vendor.renderToString(sample.dsl);
+    const cleanSvg = sanitizeSvg(rawSvg, { inline: false });
+    assert.equal(
+      countMatches(cleanSvg, /fill="url\(#/g),
+      countMatches(rawSvg, /fill="url\(#/g),
+      `Lost fill="url(#...)" in family ${sample.family}`
+    );
+    assert.equal(
+      countMatches(cleanSvg, /filter="url\(#/g),
+      countMatches(rawSvg, /filter="url\(#/g),
+      `Lost filter="url(#...)" in family ${sample.family}`
+    );
+  }
+
+  // 3. Unit check for HTML/XML entities in <svg><style>, raw '&' ("R&D"), and nested <?xml ...?>
+  const styleEntitySvg = [
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">',
+    '  <style>&#64;import "http://127.0.0.1:9/a.css"; &#x40;import "http://127.0.0.1:9/b.css"; &commat;import "http://127.0.0.1:9/e.css"; .r1 { fill: &#117;rl("http://127.0.0.1:9/c.svg#x"); } .r2 { background: &#92;75 rl("http://127.0.0.1:9/d.png"); } .r3::after { content: "R&D"; }</style>',
+    '  <g><?xml version="1.0"?><circle cx="50" cy="50" r="20"/></g>',
+    "</svg>"
+  ].join("\n");
+
+  const cleanStandalone = sanitizeSvg(styleEntitySvg, { inline: false });
+  const cleanInline = sanitizeSvg(styleEntitySvg, { inline: true });
+
+  assert.doesNotMatch(cleanStandalone, /127\.0\.0\.1|@import|&#64;|&#x40;|&#117;|&#92;|&commat;/i);
+  assert.ok(cleanStandalone.includes('"R&amp;D"'), 'Expected "R&D" inside <style> to be XML-escaped as "R&amp;D"');
+  assert.equal(
+    countMatches(cleanStandalone, /<\?xml\b/gi),
+    1,
+    "Standalone SVG must keep only the single leading XML declaration and strip nested <?xml?>"
+  );
+  assert.equal(countMatches(cleanInline, /<\?xml\b/gi), 0, "Inline HTML SVG must contain 0 <?xml?> declarations");
+});

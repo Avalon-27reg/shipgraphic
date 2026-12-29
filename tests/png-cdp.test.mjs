@@ -226,7 +226,7 @@ test("sanitized standalone .svg and index.html execute 0 JS and make 0 HTTP requ
 
   await renderSpecs({ inputPath: dslPath, formats: new Set(["svg", "html"]), outDir });
 
-  const profileDir = fs.mkdtempSync(path.join(os.tmpdir(), "shipgraphic-cdp-"));
+  const profileDir = fs.mkdtempSync(path.join(ws.root, "browser-probe-r2-"));
   const child = spawn(
     RESOLVED_CHROME_PATH,
     [
@@ -307,6 +307,142 @@ test("sanitized standalone .svg and index.html execute 0 JS and make 0 HTTP requ
         wsConn.close();
       } catch {
         // Ignore socket close race
+      }
+    }
+    try {
+      if (process.platform !== "win32") process.kill(-child.pid, "SIGKILL");
+      process.kill(child.pid, "SIGKILL");
+    } catch {
+      // Already exited
+    }
+    await new Promise((r) => setTimeout(r, 80));
+    fs.rmSync(profileDir, { recursive: true, force: true });
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+
+test("Round 3 Blocker 2 live Chromium probe: entity-encoded @import/url() and 'R&D' in <svg><style> plus nested <?xml?> yield 0 HTTP hits and 0 XML <parsererror>", async () => {
+  assert.ok(RESOLVED_CHROME_PATH, "Expected Chromium binary on test machine");
+  const { buildGalleryHtml, sanitizeSvg } = await import("../src/render.mjs");
+
+  const httpHits = [];
+  const server = http.createServer((req, res) => {
+    httpHits.push(req.url);
+    res.writeHead(200);
+    res.end();
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const port = server.address().port;
+  const base = `http://127.0.0.1:${port}`;
+
+  const dirtySvg = [
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120">',
+    `  <style>&#64;import "${base}/a.css"; &#x40;import "${base}/b.css"; &commat;import "${base}/e.css"; @im&sol;&ast;c&ast;&sol;port "${base}/f.css"; .r1 { fill: &#117;rl("${base}/c.svg#x"); } .r2 { background: &#92;75 rl("${base}/d.png"); } .r3::after { content: "R&D"; }</style>`,
+    '  <g><?xml version="1.0"?><circle cx="50" cy="50" r="20" fill="#2347d6"/></g>',
+    "</svg>"
+  ].join("\n");
+
+  const outDir = path.join(ws.root, "r3-style-entity-probe");
+  fs.mkdirSync(outDir, { recursive: true });
+  const standaloneSvg = sanitizeSvg(dirtySvg, { inline: false });
+  const inlineSvg = sanitizeSvg(dirtySvg, { inline: true });
+  const svgFile = path.join(outDir, "probe.svg");
+  const htmlFile = path.join(outDir, "index.html");
+  fs.writeFileSync(svgFile, standaloneSvg + "\n", "utf8");
+  fs.writeFileSync(
+    htmlFile,
+    buildGalleryHtml({
+      items: [{ id: "probe", caption: "Probe", template: "custom", source: "dsl", inlineSvg }],
+      title: "Probe",
+      lang: "en"
+    }),
+    "utf8"
+  );
+
+  const profileDir = fs.mkdtempSync(path.join(ws.root, "browser-probe-r3-"));
+  const child = spawn(
+    RESOLVED_CHROME_PATH,
+    [
+      "--headless=new",
+      "--no-sandbox",
+      "--disable-setuid-sandbox",
+      "--remote-debugging-port=0",
+      "--remote-allow-origins=*",
+      `--user-data-dir=${profileDir}`,
+      "about:blank"
+    ],
+    { detached: process.platform !== "win32", stdio: ["ignore", "ignore", "pipe"] }
+  );
+
+  let wsConn = null;
+  try {
+    const wsUrl = await new Promise((resolve, reject) => {
+      let buf = "";
+      child.stderr.on("data", (chunk) => {
+        buf += chunk.toString("utf8");
+        const m = buf.match(/DevTools listening on (ws:\/\/[^\s\r\n]+)/);
+        if (m) resolve(m[1]);
+      });
+      child.once("close", () => reject(new Error(`Chromium exited early: ${buf}`)));
+    });
+
+    wsConn = new globalThis.WebSocket(wsUrl);
+    await new Promise((resolve) => wsConn.addEventListener("open", resolve));
+    let nextId = 1;
+    const pending = new Map();
+    wsConn.addEventListener("message", (ev) => {
+      const msg = JSON.parse(String(ev.data));
+      if (msg.id && pending.has(msg.id)) {
+        pending.get(msg.id)(msg.result);
+        pending.delete(msg.id);
+      }
+    });
+    const send = (method, params = {}, sessionId = undefined) =>
+      new Promise((resolve) => {
+        const id = nextId++;
+        pending.set(id, resolve);
+        wsConn.send(
+          JSON.stringify(sessionId ? { id, sessionId, method, params } : { id, method, params })
+        );
+      });
+
+    const { targetId } = await send("Target.createTarget", { url: "about:blank" });
+    const { sessionId } = await send("Target.attachToTarget", { targetId, flatten: true });
+    await send("Page.enable", {}, sessionId);
+    await send("Runtime.enable", {}, sessionId);
+
+    for (const targetFile of [svgFile, htmlFile]) {
+      await send("Page.navigate", { url: pathToFileURL(targetFile).href }, sessionId);
+      await new Promise((r) => setTimeout(r, 350));
+      const domCheck = await send(
+        "Runtime.evaluate",
+        {
+          expression:
+            "JSON.stringify({ hasParserError: document.querySelector('parsererror') !== null, circles: document.querySelectorAll('circle').length })",
+          returnByValue: true
+        },
+        sessionId
+      );
+      const parsed = JSON.parse(domCheck?.result?.value || "{}");
+      assert.equal(
+        parsed.hasParserError,
+        false,
+        `XML <parsererror> detected in ${path.basename(targetFile)}`
+      );
+      assert.equal(parsed.circles, 1, `Expected <circle> in DOM for ${path.basename(targetFile)}`);
+      assert.deepEqual(
+        httpHits,
+        [],
+        `Unexpected HTTP request(s) from ${path.basename(targetFile)}: ${httpHits.join(", ")}`
+      );
+    }
+  } finally {
+    if (wsConn) {
+      try {
+        wsConn.close();
+      } catch {
+        // Ignore close race
       }
     }
     try {

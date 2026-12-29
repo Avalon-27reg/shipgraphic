@@ -316,6 +316,8 @@ const HTML_NON_VOID_ELEMENTS = new Set([
   "figcaption"
 ]);
 
+const HTML_VOID_ELEMENTS = new Set(["br", "hr", "img", "col"]);
+
 const ALWAYS_DROPPED_ATTRS = new Set([
   "ping",
   "srcdoc",
@@ -360,7 +362,22 @@ const NAMED_HTML_ENTITIES = Object.freeze({
   lpar: "(",
   rpar: ")",
   sol: "/",
-  semi: ";"
+  semi: ";",
+  ast: "*",
+  midast: "*",
+  num: "#",
+  quest: "?",
+  percnt: "%",
+  equals: "=",
+  period: ".",
+  lcub: "{",
+  rcub: "}",
+  lsqb: "[",
+  rsqb: "]",
+  comma: ",",
+  excl: "!",
+  plus: "+",
+  minus: "-"
 });
 
 const OPT_NS_PREFIX_PATTERN = "(?:[A-Za-z_][A-Za-z0-9._-]*:)?";
@@ -417,7 +434,7 @@ function decodeHtmlEntitiesForUriCheck(raw) {
   );
 }
 
-const SAFE_LOCAL_FRAGMENT_RE = /^#[A-Za-z0-9_.:-]+$/;
+const SAFE_LOCAL_FRAGMENT_RE = /^#[A-Za-z0-9_.:#-]+$/;
 const SAFE_OFFLINE_DATA_URI_RE =
   /^data:(?:image\/(?:png|jpeg|jpg|webp|gif)|font\/woff2);base64,[A-Za-z0-9+/=\s]+$/i;
 
@@ -433,7 +450,7 @@ function decodeCssCommentsAndEscapes(rawCss) {
   let css = String(rawCss || "");
   let converged = false;
   for (let iter = 0; iter < 32; iter += 1) {
-    let next = css;
+    let next = decodeHtmlEntitiesForUriCheck(css);
     while (next.includes("/*")) {
       const stripped = next.replace(/\/\*[\s\S]*?(?:\*\/|$)/g, "");
       if (stripped === next) break;
@@ -458,16 +475,15 @@ function decodeCssCommentsAndEscapes(rawCss) {
     css = next;
   }
 
-  if (!converged && css.includes("\\")) {
+  if (!converged) {
     return "";
   }
   // Guarantee 0 backslashes remain so no browser can perform another escape-decoding pass
   return css.replace(/\\/g, "");
 }
 
-function sanitizeCssText(rawCss, { fromAttribute = false } = {}) {
-  const initial = fromAttribute ? decodeHtmlEntitiesForUriCheck(rawCss) : String(rawCss || "");
-  let css = decodeCssCommentsAndEscapes(initial);
+function sanitizeCssText(rawCss) {
+  let css = decodeCssCommentsAndEscapes(String(rawCss || ""));
   css = css.replace(/[<>\\]/g, "");
 
   let prev;
@@ -654,9 +670,13 @@ function hasDisallowedCssUrlInAttr(rawValue) {
 
 function serializeSanitizedTag(tagNameRaw, attrs, selfClosing) {
   const kept = [];
+  const seenLowerNames = new Set();
   for (const attr of attrs) {
     const lowerName = asciiLower(attr.name);
     const attrLocal = localNameOf(lowerName);
+    if (seenLowerNames.has(lowerName)) {
+      continue;
+    }
 
     // 1. Drop event handlers, ping/srcset/srcdoc, and dangerous interactive attributes
     if (
@@ -673,6 +693,7 @@ function serializeSanitizedTag(tagNameRaw, attrs, selfClosing) {
       if (!attr.hasValue) continue;
       const nsVal = decodeHtmlEntitiesForUriCheck(attr.value).trim();
       if (nsVal === "http://www.w3.org/2000/svg" || nsVal === "http://www.w3.org/1999/xhtml") {
+        seenLowerNames.add(lowerName);
         kept.push(`xmlns="${nsVal}"`);
       }
       continue;
@@ -684,24 +705,28 @@ function serializeSanitizedTag(tagNameRaw, attrs, selfClosing) {
       const trimmedVal = decodeHtmlEntitiesForUriCheck(attr.value).trim();
       if (lowerName === "xmlns:xlink") {
         if (trimmedVal === "http://www.w3.org/1999/xlink") {
+          seenLowerNames.add(lowerName);
           kept.push('xmlns:xlink="http://www.w3.org/1999/xlink"');
         }
         continue;
       }
       if (lowerName === "xlink:href") {
         if (isAllowedOfflineUri(attr.value)) {
+          seenLowerNames.add(lowerName);
           kept.push(`xlink:href="${escapeAttrValue(trimmedVal)}"`);
         }
         continue;
       }
       if (lowerName === "xml:space") {
         if (trimmedVal === "preserve" || trimmedVal === "default") {
+          seenLowerNames.add(lowerName);
           kept.push(`xml:space="${trimmedVal}"`);
         }
         continue;
       }
       if (lowerName === "xml:lang") {
         if (/^[A-Za-z0-9-]+$/.test(trimmedVal)) {
+          seenLowerNames.add(lowerName);
           kept.push(`xml:lang="${trimmedVal}"`);
         }
         continue;
@@ -716,14 +741,16 @@ function serializeSanitizedTag(tagNameRaw, attrs, selfClosing) {
         continue;
       }
       const normalizedUri = decodeHtmlEntitiesForUriCheck(attr.value).trim();
+      seenLowerNames.add(lowerName);
       kept.push(`${attr.name}="${escapeAttrValue(normalizedUri)}"`);
       continue;
     }
 
     // 5. Sanitize inline style attribute via fixed-point CSS decoder & offline url()/image-set filter
     if (lowerName === "style") {
-      const cleanStyle = sanitizeCssText(attr.hasValue ? attr.value : "", { fromAttribute: true });
+      const cleanStyle = sanitizeCssText(attr.hasValue ? attr.value : "");
       if (cleanStyle.trim()) {
+        seenLowerNames.add(lowerName);
         kept.push(`${attr.name}="${escapeAttrValue(cleanStyle)}"`);
       }
       continue;
@@ -737,6 +764,7 @@ function serializeSanitizedTag(tagNameRaw, attrs, selfClosing) {
     const serializedVal = attr.hasValue
       ? escapeAttrValue(decodeHtmlEntitiesForUriCheck(attr.value))
       : "";
+    seenLowerNames.add(lowerName);
     kept.push(`${attr.name}="${serializedVal}"`);
   }
 
@@ -768,17 +796,20 @@ export function sanitizeSvg(rawSvg, { inline = false } = {}) {
       out.push(src.slice(i, lt));
     }
 
-    // 1. XML processing instruction <?...?>
+    // 1. XML processing instruction <?...?> (only emit canonical XML prolog at document start in standalone mode)
     if (src.startsWith("<?", lt)) {
       const piEnd = src.indexOf("?>", lt + 2);
       const nextPos = piEnd === -1 ? src.length : piEnd + 2;
       const piText = src.slice(lt, nextPos);
+      const isAtDocumentStart = out.every((chunk) => chunk.trim() === "");
       if (
         !inline &&
+        isAtDocumentStart &&
         /^<\?xml(?:\s|\?)/i.test(piText) &&
         !/^<\?xml-stylesheet\b/i.test(piText) &&
         !piText.slice(2, -2).includes(">")
       ) {
+        out.length = 0;
         out.push('<?xml version="1.0" encoding="UTF-8"?>');
       }
       i = nextPos;
@@ -849,6 +880,7 @@ export function sanitizeSvg(rawSvg, { inline = false } = {}) {
         !closeLower.includes(":") &&
         ALLOWED_ELEMENTS.has(closeLower) &&
         closeLower !== "style" &&
+        !HTML_VOID_ELEMENTS.has(closeLower) &&
         !CONTAINER_DANGEROUS_TAGS.has(closeLocalLower) &&
         !VOID_DANGEROUS_TAGS.has(closeLocalLower)
       ) {
@@ -917,7 +949,8 @@ export function sanitizeSvg(rawSvg, { inline = false } = {}) {
       const cleanCss = sanitizeCssText(src.slice(parsedTag.endIdx, closeMatch.index));
       if (cleanCss.trim().length > 0) {
         const cleanOpen = serializeSanitizedTag("style", parsedTag.attrs, false);
-        out.push(cleanOpen, cleanCss, "</style>");
+        const xmlSafeCss = cleanCss.replace(/&/g, "&amp;");
+        out.push(cleanOpen, xmlSafeCss, "</style>");
       }
       i = closeEnd;
       continue;
@@ -942,7 +975,9 @@ export function sanitizeSvg(rawSvg, { inline = false } = {}) {
       continue;
     }
 
-    out.push(serializeSanitizedTag(tagNameRaw, parsedTag.attrs, parsedTag.selfClosing));
+    // Ensure HTML void elements (br, hr, img, col) are always self-closed so standalone XML .svg stays well-formed
+    const effectiveSelfClosing = parsedTag.selfClosing || HTML_VOID_ELEMENTS.has(tagLower);
+    out.push(serializeSanitizedTag(tagNameRaw, parsedTag.attrs, effectiveSelfClosing));
     i = parsedTag.endIdx;
   }
 

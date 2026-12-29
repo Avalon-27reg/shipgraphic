@@ -382,13 +382,16 @@ function terminateProcessTree(child) {
 }
 
 async function removeTempProfileDir(profileDir) {
-  for (let attempt = 0; attempt < 4; attempt += 1) {
+  for (let attempt = 0; attempt < 6; attempt += 1) {
     try {
       fs.rmSync(profileDir, { recursive: true, force: true });
-      return;
+      if (!fs.existsSync(profileDir)) {
+        return;
+      }
     } catch {
-      await new Promise((r) => setTimeout(r, 40 * (attempt + 1)));
+      // Retry while Chromium crashpad sub-process releases directory handles
     }
+    await new Promise((r) => setTimeout(r, 50 * (attempt + 1)));
   }
 }
 
