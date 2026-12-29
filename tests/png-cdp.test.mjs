@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import http from "node:http";
 import os from "node:os";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { after, before, test } from "node:test";
 import { RESOLVED_CHROME_PATH, createTempWorkspace, parsePngDimensions, runCli } from "./helpers.mjs";
 
@@ -172,4 +173,150 @@ test("resolveChromeBinary fails closed on explicit empty or whitespace chromePat
   const { resolveChromeBinary } = await import("../src/png-cdp.mjs");
   assert.throws(() => resolveChromeBinary(""), /empty|--chrome-path/i);
   assert.throws(() => resolveChromeBinary("   "), /empty|--chrome-path/i);
+});
+
+test("sanitized standalone .svg and index.html execute 0 JS and make 0 HTTP requests when opened directly in JS-enabled Chromium", async () => {
+  assert.ok(RESOLVED_CHROME_PATH, "Expected Chromium binary on test machine");
+  const { renderSpecs } = await import("../src/render.mjs");
+
+  const httpHits = [];
+  const server = http.createServer((req, res) => {
+    httpHits.push(req.url);
+    res.writeHead(200);
+    res.end();
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const port = server.address().port;
+  const base = `http://127.0.0.1:${port}`;
+
+  const padI = "\u0130".repeat(32);
+  const fiveImport = `@\\5c 5c 5c 5c 69 mport "${base}/5layer.css";`;
+  const fiveUrl = `.box{background:\\5c 5c 5c 5c 75 rl("${base}/5layer.png")}`;
+  const hostileIcon = [
+    `<svg xmlns="http://www.w3.org/2000/svg" xmlns:s="http://www.w3.org/2000/svg" xmlns:h="http://www.w3.org/1999/xhtml" xmlns:x="http://www.w3.org/1999/xlink" viewBox="0 0 24 24">`,
+    `<style>/*${padI}*/${fiveImport} ${fiveUrl} .i1{background-image:image-set("${base}/iset.png" 1x)} .i2{background-image:-webkit-image-set("${base}/wiset.png" 1x)}</style>`,
+    `<script>window.__xss=1;fetch("${base}/js-plain")</script>`,
+    `<s:script>window.__xss=2;fetch("${base}/js-s")</s:script>`,
+    `<h:script>window.__xss=3;fetch("${base}/js-h")</h:script>`,
+    `<s:style>@import "${base}/s-style.css";</s:style>`,
+    `<desc><style/>@import "${base}/desc-style.css";</style></desc>`,
+    `</g a=1"><script>window.__xss=4;fetch("${base}/js-desync")</script><b a=">`,
+    `<!--><script>window.__xss=5;fetch("${base}/js-c1")</script>-->`,
+    `<!-- --!><script>window.__xss=6;fetch("${base}/js-c2")</script> -->`,
+    `<foreignObject width="20" height="20"><div xmlns="http://www.w3.org/1999/xhtml" style="&commat;import '${base}/entity.css';background:image-set('${base}/div-iset.png' 1x)"><![CDATA[><script>window.__xss=7;fetch("${base}/js-cdata")</script><meta http-equiv="refresh" content="0;url=${base}/meta">]]><img srcset="${base}/srcset.png 1x" imagesrcset="${base}/isrcset.png 1x"/><table background="${base}/tbg.png"><tr><td>ok</td></tr></table><form action="${base}/form"><input/></form></div></foreignObject>`,
+    `<feImage href="${base}/fe.png"/><use xlink:href="${base}/use.svg#x"/><a x:href="javascript:window.__xss=8"><circle cx="12" cy="12" r="8"/></a>`,
+    `</svg>`
+  ].join("");
+
+  const dslPath = path.join(ws.root, "live-browser-probe.dsl");
+  const outDir = path.join(ws.root, "live-browser-probe-out");
+  fs.writeFileSync(
+    dslPath,
+    [
+      "infographic list-grid-badge-card",
+      "data",
+      "  title Browser Security Probe",
+      "  items",
+      "    - label oncall=primary",
+      "      desc online=24/7",
+      `      icon ${hostileIcon}`
+    ].join("\n"),
+    "utf8"
+  );
+
+  await renderSpecs({ inputPath: dslPath, formats: new Set(["svg", "html"]), outDir });
+
+  const profileDir = fs.mkdtempSync(path.join(os.tmpdir(), "shipgraphic-cdp-"));
+  const child = spawn(
+    RESOLVED_CHROME_PATH,
+    [
+      "--headless=new",
+      "--no-sandbox",
+      "--disable-setuid-sandbox",
+      "--remote-debugging-port=0",
+      "--remote-allow-origins=*",
+      `--user-data-dir=${profileDir}`,
+      "about:blank"
+    ],
+    { detached: process.platform !== "win32", stdio: ["ignore", "ignore", "pipe"] }
+  );
+
+  let wsConn = null;
+  try {
+    const wsUrl = await new Promise((resolve, reject) => {
+      let buf = "";
+      child.stderr.on("data", (chunk) => {
+        buf += chunk.toString("utf8");
+        const m = buf.match(/DevTools listening on (ws:\/\/[^\s\r\n]+)/);
+        if (m) resolve(m[1]);
+      });
+      child.once("close", () => reject(new Error(`Chromium exited early: ${buf}`)));
+    });
+
+    wsConn = new globalThis.WebSocket(wsUrl);
+    await new Promise((resolve) => wsConn.addEventListener("open", resolve));
+    let nextId = 1;
+    const pending = new Map();
+    wsConn.addEventListener("message", (ev) => {
+      const msg = JSON.parse(String(ev.data));
+      if (msg.id && pending.has(msg.id)) {
+        pending.get(msg.id)(msg.result);
+        pending.delete(msg.id);
+      }
+    });
+    const send = (method, params = {}, sessionId = undefined) =>
+      new Promise((resolve) => {
+        const id = nextId++;
+        pending.set(id, resolve);
+        wsConn.send(
+          JSON.stringify(sessionId ? { id, sessionId, method, params } : { id, method, params })
+        );
+      });
+
+    // Deliberately leave JS execution ENABLED and network UNBLOCKED to test standalone artifact safety
+    const { targetId } = await send("Target.createTarget", { url: "about:blank" });
+    const { sessionId } = await send("Target.attachToTarget", { targetId, flatten: true });
+    await send("Page.enable", {}, sessionId);
+    await send("Runtime.enable", {}, sessionId);
+
+    for (const targetFile of [
+      path.join(outDir, "live-browser-probe.svg"),
+      path.join(outDir, "index.html")
+    ]) {
+      await send("Page.navigate", { url: pathToFileURL(targetFile).href }, sessionId);
+      await new Promise((r) => setTimeout(r, 350));
+      const evalRes = await send(
+        "Runtime.evaluate",
+        { expression: "typeof window.__xss", returnByValue: true },
+        sessionId
+      );
+      assert.equal(
+        evalRes?.result?.value,
+        "undefined",
+        `JS executed inside ${path.basename(targetFile)}`
+      );
+      assert.deepEqual(
+        httpHits,
+        [],
+        `Unexpected HTTP request(s) from ${path.basename(targetFile)}: ${httpHits.join(", ")}`
+      );
+    }
+  } finally {
+    if (wsConn) {
+      try {
+        wsConn.close();
+      } catch {
+        // Ignore socket close race
+      }
+    }
+    try {
+      if (process.platform !== "win32") process.kill(-child.pid, "SIGKILL");
+      process.kill(child.pid, "SIGKILL");
+    } catch {
+      // Already exited
+    }
+    await new Promise((r) => setTimeout(r, 80));
+    fs.rmSync(profileDir, { recursive: true, force: true });
+    await new Promise((resolve) => server.close(resolve));
+  }
 });

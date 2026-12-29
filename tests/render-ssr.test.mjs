@@ -349,3 +349,105 @@ test("E2E CLI render with 'icon rocket' blocks remote lookup silently with empty
   assert.equal(res.stderr, "", `Expected completely empty stderr on offline icon block, got:\n${res.stderr}`);
   assert.ok(fs.existsSync(path.join(rocketOut, "rocket-icon.svg")));
 });
+
+test("Round 2 E2E and unit regression: XML namespace prefixes, <desc><style/> differential, N-layer CSS hex escapes, srcset/background/image-set", async () => {
+  const { sanitizeSvg } = await import("../src/render.mjs");
+
+  // 1. XML namespace-prefixed XSS & CSS bypass (<s:script>, <h:script>, <s:style>, xmlns:x + x:href)
+  const nsPayload = [
+    '<svg xmlns="http://www.w3.org/2000/svg" xmlns:s="http://www.w3.org/2000/svg" xmlns:h="http://www.w3.org/1999/xhtml" xmlns:x="http://www.w3.org/1999/xlink">',
+    "  <s:script>window.__nsXss = 1;</s:script>",
+    "  <h:script>window.__xhtmlXss = 1;</h:script>",
+    '  <s:style>@import "https://evil.example/ns.css";</s:style>',
+    '  <a x:href="javascript:alert(1)" s:onload="alert(1)"><text x="10" y="20">oncall=primary</text></a>',
+    "</svg>"
+  ].join("\n");
+  const nsClean = sanitizeSvg(nsPayload);
+  assert.doesNotMatch(nsClean, /<s:script\b|<h:script\b|<script\b/i);
+  assert.doesNotMatch(nsClean, /__nsXss|__xhtmlXss/i);
+  assert.doesNotMatch(nsClean, /<s:style\b|@import|evil\.example/i);
+  assert.doesNotMatch(nsClean, /xmlns:s|xmlns:h|xmlns:x|x:href|s:onload|javascript:/i);
+  assert.ok(nsClean.includes("oncall=primary"));
+
+  // 2. Self-closing <style/> inside <desc>, <title>, and <foreignObject> HTML integration points
+  const selfClosingStylePayload =
+    '<svg xmlns="http://www.w3.org/2000/svg"><desc><style/>@import "https://evil.example/desc-leak.css"; body { display: none }</style></desc><foreignObject><div><style/><title/><span>online=24/7</span></div></foreignObject></svg>';
+  const scClean = sanitizeSvg(selfClosingStylePayload, { inline: true });
+  assert.doesNotMatch(scClean, /<style\b/i, "Self-closing <style/> must never be emitted");
+  assert.doesNotMatch(scClean, /<title\s*\/>/i, "Self-closing <title/> must never be emitted");
+  assert.ok(scClean.includes("online=24/7"));
+
+  // 3. Multi-layered (3-layer and 5-layer) CSS hex escapes for @import and url(...)
+  const threeLayerImport = '@\\5c 5c 69 mport "https://evil.example/3layer.css";';
+  const fiveLayerImport = '@\\5c 5c 5c 5c 69 mport "https://evil.example/5layer.css";';
+  const fiveLayerUrl = '.box { background: \\5c 5c 5c 5c 75 rl("https://evil.example/5layer.png"); }';
+  const fiveLayerInlineStyle = "background: \\5c 5c 5c 5c 75 rl('https://evil.example/5layer-inline.png')";
+  const layeredCssSvg = `<svg xmlns="http://www.w3.org/2000/svg"><style>${threeLayerImport} ${fiveLayerImport} ${fiveLayerUrl}</style><rect style="${fiveLayerInlineStyle}" width="10" height="10"/></svg>`;
+  const layeredClean = sanitizeSvg(layeredCssSvg);
+  assert.doesNotMatch(layeredClean, /evil\.example/i);
+  assert.doesNotMatch(layeredClean, /@import/i);
+  assert.equal(layeredClean.includes("\\"), false, "Sanitized CSS must contain 0 remaining backslashes");
+
+  // 4. srcset, imagesrcset, legacy background URI attrs, and CSS image-set / -webkit-image-set
+  const resourceAttrsSvg = [
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100">',
+    '  <style>.bg1{background-image:image-set("https://evil.example/1x.png" 1x, "https://evil.example/2x.png" 2x)} .bg2{background-image:-webkit-image-set(url("https://evil.example/w.png") 1x)}</style>',
+    '  <foreignObject width="200" height="100">',
+    '    <div xmlns="http://www.w3.org/1999/xhtml" style="background: image-set(\'https://evil.example/inl.png\' 1x)">',
+    '      <img srcset="https://evil.example/s1.png 1x, https://evil.example/s2.png 2x" imagesrcset="https://evil.example/is.png 1x"/>',
+    '      <table background="https://evil.example/tbg.png"><tr><td>online=24/7</td></tr></table>',
+    "    </div>",
+    "  </foreignObject>",
+    "</svg>"
+  ].join("\n");
+  const resourceClean = sanitizeSvg(resourceAttrsSvg);
+  assert.doesNotMatch(resourceClean, /evil\.example/i);
+  assert.doesNotMatch(resourceClean, /\bsrcset\s*=|\bimagesrcset\s*=|\bbackground\s*=/i);
+  assert.doesNotMatch(resourceClean, /image-set\s*\(/i);
+  assert.ok(resourceClean.includes("online=24/7"));
+
+  // 5. E2E CLI render combining all 4 vectors inside DSL inline icon <svg> -> verify both .svg and index.html
+  const e2eR2Dsl = path.join(ws.root, "round2-vectors.dsl");
+  const e2eR2Out = path.join(ws.root, "round2-vectors-out");
+  const inlineHostileIcon = [
+    '<svg xmlns="http://www.w3.org/2000/svg" xmlns:s="http://www.w3.org/2000/svg" xmlns:h="http://www.w3.org/1999/xhtml" xmlns:x="http://www.w3.org/1999/xlink" viewBox="0 0 24 24">',
+    "<s:script>window.__pwned = true;</s:script>",
+    "<h:script>window.__pwned2 = true;</h:script>",
+    '<s:style>@import "https://evil.example/s-style.css";</s:style>',
+    '<desc><style/>@import "https://inert-desc-text.invalid/desc-style.css";</style></desc>',
+    `<style>${fiveLayerImport} ${fiveLayerUrl} .a{background:image-set("https://evil.example/iset.png" 1x)}</style>`,
+    '<foreignObject width="20" height="20"><div xmlns="http://www.w3.org/1999/xhtml"><img srcset="https://evil.example/srcset.png 1x"/><table background="https://evil.example/bg.png"><tr><td>ok</td></tr></table></div></foreignObject>',
+    '<a x:href="javascript:alert(1)"><circle cx="12" cy="12" r="8"/></a>',
+    "</svg>"
+  ].join("");
+
+  fs.writeFileSync(
+    e2eR2Dsl,
+    [
+      "infographic list-grid-badge-card",
+      "data",
+      "  title Round 2 Sanitizer Hardening",
+      "  items",
+      "    - label oncall=primary",
+      "      desc online=24/7",
+      `      icon ${inlineHostileIcon}`
+    ].join("\n"),
+    "utf8"
+  );
+
+  const e2eRes = runCli(ws, ["render", e2eR2Dsl, "--format", "svg,html", "--out", e2eR2Out]);
+  assert.equal(e2eRes.status, 0, `Round 2 E2E render failed: ${e2eRes.stderr}`);
+  const outSvg = fs.readFileSync(path.join(e2eR2Out, "round2-vectors.svg"), "utf8");
+  assert.doesNotMatch(outSvg, /__pwned|evil\.example|<s:script|<h:script|<s:style|<style\/>|srcset=|image-set\(|x:href=/i);
+  assert.ok(outSvg.includes("oncall=primary"));
+
+  const outHtml = fs.readFileSync(path.join(e2eR2Out, "index.html"), "utf8");
+  // Extract the <div class="canvas">...</div> rendered SVG portion (outside the escaped <pre class="dsl"> source block)
+  const canvasMatch = /<div class="canvas">([\s\S]*?)<\/div>\s*<\/div>\s*<\/article>/.exec(outHtml);
+  assert.ok(canvasMatch, "Expected rendered canvas block in index.html");
+  const canvasHtml = canvasMatch[1];
+  assert.doesNotMatch(
+    canvasHtml,
+    /__pwned|evil\.example|<s:script|<h:script|<s:style|<style\/>|srcset=|image-set\(|x:href=/i
+  );
+});

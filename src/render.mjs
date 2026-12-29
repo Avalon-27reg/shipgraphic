@@ -161,6 +161,171 @@ const VOID_DANGEROUS_TAGS = new Set([
   "discard"
 ]);
 
+// Explicit allowlist of unprefixed safe SVG2 and foreignObject HTML elements (all lowercased).
+const ALLOWED_ELEMENTS = new Set([
+  // SVG structural, shape, text, gradient, paint, and filter primitives
+  "svg",
+  "g",
+  "defs",
+  "symbol",
+  "use",
+  "path",
+  "rect",
+  "circle",
+  "ellipse",
+  "line",
+  "polyline",
+  "polygon",
+  "text",
+  "tspan",
+  "textpath",
+  "clippath",
+  "mask",
+  "pattern",
+  "marker",
+  "lineargradient",
+  "radialgradient",
+  "stop",
+  "filter",
+  "feblend",
+  "fecolormatrix",
+  "fecomponenttransfer",
+  "fecomposite",
+  "feconvolvematrix",
+  "fediffuselighting",
+  "fedisplacementmap",
+  "fedistantlight",
+  "fedropshadow",
+  "feflood",
+  "fefunca",
+  "fefuncb",
+  "fefuncg",
+  "fefuncr",
+  "fegaussianblur",
+  "feimage",
+  "femerge",
+  "femergenode",
+  "femorphology",
+  "feoffset",
+  "fepointlight",
+  "fespecularlighting",
+  "fespotlight",
+  "fetile",
+  "feturbulence",
+  "title",
+  "desc",
+  "style",
+  "image",
+  "switch",
+  "foreignobject",
+  // Safe HTML text/layout markup inside <foreignObject>
+  "div",
+  "span",
+  "p",
+  "b",
+  "strong",
+  "i",
+  "em",
+  "u",
+  "s",
+  "small",
+  "mark",
+  "sub",
+  "sup",
+  "code",
+  "pre",
+  "blockquote",
+  "br",
+  "hr",
+  "ul",
+  "ol",
+  "li",
+  "dl",
+  "dt",
+  "dd",
+  "table",
+  "caption",
+  "colgroup",
+  "col",
+  "thead",
+  "tbody",
+  "tfoot",
+  "tr",
+  "th",
+  "td",
+  "a",
+  "img",
+  "h1",
+  "h2",
+  "h3",
+  "h4",
+  "h5",
+  "h6",
+  "section",
+  "article",
+  "header",
+  "footer",
+  "figure",
+  "figcaption"
+]);
+
+const HTML_NON_VOID_ELEMENTS = new Set([
+  "div",
+  "span",
+  "p",
+  "b",
+  "strong",
+  "i",
+  "em",
+  "u",
+  "s",
+  "small",
+  "mark",
+  "sub",
+  "sup",
+  "code",
+  "pre",
+  "blockquote",
+  "ul",
+  "ol",
+  "li",
+  "dl",
+  "dt",
+  "dd",
+  "table",
+  "caption",
+  "colgroup",
+  "thead",
+  "tbody",
+  "tfoot",
+  "tr",
+  "th",
+  "td",
+  "a",
+  "h1",
+  "h2",
+  "h3",
+  "h4",
+  "h5",
+  "h6",
+  "section",
+  "article",
+  "header",
+  "footer",
+  "figure",
+  "figcaption"
+]);
+
+const ALWAYS_DROPPED_ATTRS = new Set([
+  "ping",
+  "srcdoc",
+  "srcset",
+  "imagesrcset",
+  "attributionsrc",
+  "popovertarget",
+  "commandfor"
+]);
+
 const URI_ATTRS = new Set([
   "href",
   "xlink:href",
@@ -169,8 +334,16 @@ const URI_ATTRS = new Set([
   "action",
   "formaction",
   "poster",
-  "xlink:arcrole",
-  "xlink:role"
+  "background",
+  "dynsrc",
+  "lowsrc",
+  "longdesc",
+  "cite",
+  "manifest",
+  "profile",
+  "archive",
+  "codebase",
+  "usemap"
 ]);
 
 const NAMED_HTML_ENTITIES = Object.freeze({
@@ -181,12 +354,25 @@ const NAMED_HTML_ENTITIES = Object.freeze({
   lt: "<",
   gt: ">",
   quot: '"',
-  apos: "'"
+  apos: "'",
+  commat: "@",
+  bsol: "\\",
+  lpar: "(",
+  rpar: ")",
+  sol: "/",
+  semi: ";"
 });
+
+const OPT_NS_PREFIX_PATTERN = "(?:[A-Za-z_][A-Za-z0-9._-]*:)?";
 
 // Pure ASCII lowercasing (0x41..0x5A only) - never changes UTF-16 length on Unicode chars such as U+0130.
 function asciiLower(str) {
   return String(str || "").replace(/[A-Z]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) + 32));
+}
+
+function localNameOf(lowerName) {
+  const idx = lowerName.lastIndexOf(":");
+  return idx === -1 ? lowerName : lowerName.slice(idx + 1);
 }
 
 function escapeXmlText(raw) {
@@ -245,57 +431,69 @@ function isAllowedOfflineUri(rawValue) {
 
 function decodeCssCommentsAndEscapes(rawCss) {
   let css = String(rawCss || "");
-  for (let pass = 0; pass < 2; pass += 1) {
-    // Remove all CSS comments (including unclosed trailing /*...)
-    while (css.includes("/*")) {
-      const next = css.replace(/\/\*[\s\S]*?(?:\*\/|$)/g, "");
-      if (next === css) break;
-      css = next;
+  let converged = false;
+  for (let iter = 0; iter < 32; iter += 1) {
+    let next = css;
+    while (next.includes("/*")) {
+      const stripped = next.replace(/\/\*[\s\S]*?(?:\*\/|$)/g, "");
+      if (stripped === next) break;
+      next = stripped;
     }
-    // Decode CSS hex escapes: \XXXXXX followed by optional single whitespace or CRLF
-    css = css.replace(/\\([0-9a-fA-F]{1,6})(?:\r\n|[ \t\r\n\f])?/g, (_m, hex) => {
+    // CSS string line continuations (\ + newline)
+    next = next.replace(/\\(?:\r\n|[\r\n\f])/g, "");
+    // CSS hex escapes: \XXXXXX followed by optional single whitespace or CRLF
+    next = next.replace(/\\([0-9a-fA-F]{1,6})(?:\r\n|[ \t\r\n\f])?/g, (_m, hex) => {
       const cp = Number.parseInt(hex, 16);
       if (!Number.isFinite(cp) || cp <= 0 || cp > 0x10ffff || (cp >= 0xd800 && cp <= 0xdfff)) {
         return "\uFFFD";
       }
       return String.fromCodePoint(cp);
     });
-    // Decode remaining non-newline CSS character escapes
-    css = css.replace(/\\([^\r\n0-9a-fA-F])/g, "$1");
+    // Remaining non-hex character escapes
+    next = next.replace(/\\([^\r\n\f0-9a-fA-F])/g, "$1");
+    if (next === css) {
+      converged = true;
+      break;
+    }
+    css = next;
   }
-  return css;
+
+  if (!converged && css.includes("\\")) {
+    return "";
+  }
+  // Guarantee 0 backslashes remain so no browser can perform another escape-decoding pass
+  return css.replace(/\\/g, "");
 }
 
 function sanitizeCssText(rawCss, { fromAttribute = false } = {}) {
   const initial = fromAttribute ? decodeHtmlEntitiesForUriCheck(rawCss) : String(rawCss || "");
   let css = decodeCssCommentsAndEscapes(initial);
-  // Valid SVG/HTML CSS rules never require literal '<' or '>'; strip them to prevent tag breakout
-  css = css.replace(/[<>]/g, "");
+  css = css.replace(/[<>\\]/g, "");
 
-  // Remove @import, @charset, expression(), -moz-binding, behavior:
   let prev;
   do {
     prev = css;
+    // Validate url(...) tokens first so nested image-set(url(...) 1x) simplifies before image-set removal
+    css = css.replace(/url\s*\(\s*(?:"([^"]*)"|'([^']*)'|([^)]*))\s*\)/gi, (_full, dq, sq, uq) => {
+      const candidate = String(dq ?? sq ?? uq ?? "").trim();
+      if (isAllowedOfflineUri(candidate)) {
+        return `url("${candidate.replace(/"/g, "")}")`;
+      }
+      return "";
+    });
     css = css
+      .replace(/url\s*\([^)]*$/gi, "")
+      .replace(/(?:-[a-z]+-)?image-set\s*\([^)]*(?:\)|$)/gi, "")
       .replace(/@import\b[^;{}]*(?:;|\{|$)/gi, "")
       .replace(/@charset\b[^;]*;?/gi, "")
+      .replace(/@namespace\b[^;{}]*(?:;|\{|$)/gi, "")
       .replace(/expression\s*\([^)]*\)/gi, "")
       .replace(/expression\s*\(/gi, "")
       .replace(/-moz-binding\s*:[^;{}]*/gi, "")
       .replace(/(?:^|[;{\s])behavior\s*:[^;{}]*/gi, "");
   } while (css !== prev);
 
-  // Strict offline whitelist on all url(...) tokens
-  css = css.replace(/url\s*\(\s*(?:"([^"]*)"|'([^']*)'|([^)]*))\s*\)/gi, (_full, dq, sq, uq) => {
-    const candidate = String(dq ?? sq ?? uq ?? "").trim();
-    if (isAllowedOfflineUri(candidate)) {
-      return `url("${candidate.replace(/"/g, "")}")`;
-    }
-    return "";
-  });
-  // Strip any unclosed trailing url(...
-  css = css.replace(/url\s*\([^)]*$/gi, "");
-  return css;
+  return css.replace(/\\/g, "");
 }
 
 function parseOpeningTag(src, lt, tagNameRaw) {
@@ -327,9 +525,8 @@ function parseOpeningTag(src, lt, tagNameRaw) {
       return { valid: false };
     }
 
-    const nameMatch = /^[A-Za-z_:][A-Za-z0-9:._-]*/.exec(src.slice(pos));
+    const nameMatch = /^[A-Za-z_:][A-Za-z0-9:_-]*/.exec(src.slice(pos));
     if (!nameMatch) {
-      // Stray quote or punctuation outside '= value': skip without entering quote mode
       pos += 1;
       continue;
     }
@@ -387,34 +584,35 @@ function scanHtml5EndTagClose(src, afterNameIdx) {
   return gt === -1 ? src.length : gt + 1;
 }
 
-function findDangerousContainerEnd(src, fromIdx, tagLower) {
-  if (tagLower === "plaintext") {
+function findDangerousContainerEnd(src, fromIdx, localLower) {
+  if (localLower === "plaintext") {
     return src.length;
   }
-  const escaped = escapeRegExp(tagLower);
-  if (RAWTEXT_DANGEROUS_TAGS.has(tagLower) || tagLower === "style") {
-    const closeRe = new RegExp(`<\\/${escaped}(?=[\\s/>])`, "gi");
+  const escaped = escapeRegExp(localLower);
+  if (RAWTEXT_DANGEROUS_TAGS.has(localLower) || localLower === "style") {
+    const closeRe = new RegExp(`<\\/${OPT_NS_PREFIX_PATTERN}${escaped}(?=[\\s/>])`, "gi");
     closeRe.lastIndex = fromIdx;
     const m = closeRe.exec(src);
     if (!m) return src.length;
-    return scanHtml5EndTagClose(src, m.index + 2 + tagLower.length);
+    return scanHtml5EndTagClose(src, m.index + m[0].length);
   }
 
-  const tokenRe = new RegExp(`<(\\/?)(${escaped})(?=[\\s/>])`, "gi");
+  const tokenRe = new RegExp(`<(\\/?)(?:${OPT_NS_PREFIX_PATTERN}${escaped})(?=[\\s/>])`, "gi");
   tokenRe.lastIndex = fromIdx;
   let depth = 1;
   let match;
   while ((match = tokenRe.exec(src)) !== null) {
     const isClose = match[1] === "/";
     if (isClose) {
-      const nextIdx = scanHtml5EndTagClose(src, match.index + 2 + match[2].length);
+      const nextIdx = scanHtml5EndTagClose(src, match.index + match[0].length);
       depth -= 1;
       if (depth <= 0) {
         return nextIdx;
       }
       tokenRe.lastIndex = nextIdx;
     } else {
-      const parsedInner = parseOpeningTag(src, match.index, match[2]);
+      const fullTagName = match[0].slice(1);
+      const parsedInner = parseOpeningTag(src, match.index, fullTagName);
       if (!parsedInner.valid) {
         return src.length;
       }
@@ -428,7 +626,14 @@ function findDangerousContainerEnd(src, fromIdx, tagLower) {
 }
 
 function hasDisallowedCssUrlInAttr(rawValue) {
-  const decoded = decodeCssCommentsAndEscapes(decodeHtmlEntitiesForUriCheck(rawValue));
+  const htmlDecoded = decodeHtmlEntitiesForUriCheck(rawValue);
+  if (htmlDecoded.includes("\\")) {
+    return true;
+  }
+  const decoded = decodeCssCommentsAndEscapes(htmlDecoded);
+  if (/(?:-[a-z]+-)?image-set\s*\(/i.test(decoded) || /@import\b/i.test(decoded)) {
+    return true;
+  }
   if (!/url\s*\(/i.test(decoded)) return false;
   let disallowed = false;
   const rest = decoded.replace(
@@ -451,11 +656,61 @@ function serializeSanitizedTag(tagNameRaw, attrs, selfClosing) {
   const kept = [];
   for (const attr of attrs) {
     const lowerName = asciiLower(attr.name);
-    // 1. Drop event handlers, ping beacons, and iframe srcdoc
-    if (lowerName.startsWith("on") || lowerName === "ping" || lowerName === "srcdoc") {
+    const attrLocal = localNameOf(lowerName);
+
+    // 1. Drop event handlers, ping/srcset/srcdoc, and dangerous interactive attributes
+    if (
+      lowerName.startsWith("on") ||
+      attrLocal.startsWith("on") ||
+      ALWAYS_DROPPED_ATTRS.has(lowerName) ||
+      ALWAYS_DROPPED_ATTRS.has(attrLocal)
+    ) {
       continue;
     }
-    // 2. Enforce strict offline URI whitelist on all URI attributes
+
+    // 2. Strict xmlns allowlist (SVG and XHTML namespaces only)
+    if (lowerName === "xmlns") {
+      if (!attr.hasValue) continue;
+      const nsVal = decodeHtmlEntitiesForUriCheck(attr.value).trim();
+      if (nsVal === "http://www.w3.org/2000/svg" || nsVal === "http://www.w3.org/1999/xhtml") {
+        kept.push(`xmlns="${nsVal}"`);
+      }
+      continue;
+    }
+
+    // 3. Strict allowlist for colon-prefixed attributes (xmlns:xlink, xlink:href, xml:space, xml:lang ONLY)
+    if (lowerName.includes(":")) {
+      if (!attr.hasValue) continue;
+      const trimmedVal = decodeHtmlEntitiesForUriCheck(attr.value).trim();
+      if (lowerName === "xmlns:xlink") {
+        if (trimmedVal === "http://www.w3.org/1999/xlink") {
+          kept.push('xmlns:xlink="http://www.w3.org/1999/xlink"');
+        }
+        continue;
+      }
+      if (lowerName === "xlink:href") {
+        if (isAllowedOfflineUri(attr.value)) {
+          kept.push(`xlink:href="${escapeAttrValue(trimmedVal)}"`);
+        }
+        continue;
+      }
+      if (lowerName === "xml:space") {
+        if (trimmedVal === "preserve" || trimmedVal === "default") {
+          kept.push(`xml:space="${trimmedVal}"`);
+        }
+        continue;
+      }
+      if (lowerName === "xml:lang") {
+        if (/^[A-Za-z0-9-]+$/.test(trimmedVal)) {
+          kept.push(`xml:lang="${trimmedVal}"`);
+        }
+        continue;
+      }
+      // Drop all other colon-prefixed attributes (xmlns:s, xmlns:h, xmlns:x, x:href, ev:event, etc.)
+      continue;
+    }
+
+    // 4. Enforce strict offline URI whitelist on all URI attributes
     if (URI_ATTRS.has(lowerName)) {
       if (!attr.hasValue || !isAllowedOfflineUri(attr.value)) {
         continue;
@@ -464,18 +719,24 @@ function serializeSanitizedTag(tagNameRaw, attrs, selfClosing) {
       kept.push(`${attr.name}="${escapeAttrValue(normalizedUri)}"`);
       continue;
     }
-    // 3. Sanitize inline style attribute
+
+    // 5. Sanitize inline style attribute via fixed-point CSS decoder & offline url()/image-set filter
     if (lowerName === "style") {
       const cleanStyle = sanitizeCssText(attr.hasValue ? attr.value : "", { fromAttribute: true });
-      kept.push(`${attr.name}="${escapeAttrValue(cleanStyle)}"`);
+      if (cleanStyle.trim()) {
+        kept.push(`${attr.name}="${escapeAttrValue(cleanStyle)}"`);
+      }
       continue;
     }
-    // 4. Check presentation attributes containing url(...) (e.g. fill="url(#grad)") against offline whitelist
+
+    // 6. Check presentation attributes containing url(...), image-set(...), or backslashes
     if (attr.hasValue && hasDisallowedCssUrlInAttr(attr.value)) {
       continue;
     }
 
-    const serializedVal = attr.hasValue ? escapeAttrValue(attr.value) : "";
+    const serializedVal = attr.hasValue
+      ? escapeAttrValue(decodeHtmlEntitiesForUriCheck(attr.value))
+      : "";
     kept.push(`${attr.name}="${serializedVal}"`);
   }
 
@@ -486,12 +747,11 @@ function serializeSanitizedTag(tagNameRaw, attrs, selfClosing) {
 /**
  * HTML5/XML-aligned lexical attribute-exact SVG sanitizer:
  * - Never calls Unicode `.toLowerCase()` on multi-char strings for index arithmetic.
+ * - Enforces an explicit unprefixed `ALLOWED_ELEMENTS` allowlist and strips namespace-prefixed elements/attributes.
  * - Preserves text nodes between `>` and `<` (such as `oncall=primary`, `online=24/7`) verbatim.
  * - Strips all comments (`<!-->`, `<!--->`, `<!-- ... -->`, `<!-- ... --!>`) and converts `<![CDATA[...]]>` to escaped text.
- * - Strips external/stylesheet processing instructions (`<?xml-stylesheet ...?>`).
- * - Strips dangerous elements (`script`, `iframe`, `object`, `embed`, `form`, `input`, `button`, SMIL `animate`/`set`, etc.).
- * - Validates closing tags strictly (`</tagName>`) and tokenizes opening tags with an HTML5-compatible attribute state machine.
- * - Enforces a strict offline URI and CSS `url(...)` whitelist (`#fragment` and base64 raster/font `data:` URIs only).
+ * - Never emits self-closing `<style/>`, `<title/>`, or `<desc/>` (preventing HTML5 integration-point parser differentials).
+ * - Decodes CSS comments and backslash escapes to a fixed point (`0` backslashes remaining) and enforces an offline URI whitelist.
  */
 export function sanitizeSvg(rawSvg, { inline = false } = {}) {
   const src = String(rawSvg || "");
@@ -576,19 +836,21 @@ export function sanitizeSvg(rawSvg, { inline = false } = {}) {
 
     // 5. Strict closing tag </tagName>
     if (src.startsWith("</", lt)) {
-      const closeMatch = /^<\/([A-Za-z][A-Za-z0-9:._-]*)\s*>/.exec(src.slice(lt));
+      const closeMatch = /^<\/([A-Za-z_][A-Za-z0-9:._-]*)\s*>/.exec(src.slice(lt));
       if (!closeMatch) {
-        // Malformed closing tag (e.g. </g a=1">): neutralize '<' so neither XML nor HTML5 parses it as a tag
         out.push("&lt;");
         i = lt + 1;
         continue;
       }
       const closeRaw = closeMatch[1];
       const closeLower = asciiLower(closeRaw);
+      const closeLocalLower = localNameOf(closeLower);
       if (
-        !CONTAINER_DANGEROUS_TAGS.has(closeLower) &&
-        !VOID_DANGEROUS_TAGS.has(closeLower) &&
-        closeLower !== "style"
+        !closeLower.includes(":") &&
+        ALLOWED_ELEMENTS.has(closeLower) &&
+        closeLower !== "style" &&
+        !CONTAINER_DANGEROUS_TAGS.has(closeLocalLower) &&
+        !VOID_DANGEROUS_TAGS.has(closeLocalLower)
       ) {
         out.push(`</${closeRaw}>`);
       }
@@ -597,7 +859,7 @@ export function sanitizeSvg(rawSvg, { inline = false } = {}) {
     }
 
     // 6. Opening or self-closing tag <tagName ...>
-    const tagMatch = /^<([A-Za-z][A-Za-z0-9:._-]*)/.exec(src.slice(lt));
+    const tagMatch = /^<([A-Za-z_][A-Za-z0-9:._-]*)/.exec(src.slice(lt));
     if (!tagMatch) {
       out.push("&lt;");
       i = lt + 1;
@@ -606,14 +868,15 @@ export function sanitizeSvg(rawSvg, { inline = false } = {}) {
 
     const tagNameRaw = tagMatch[1];
     const tagLower = asciiLower(tagNameRaw);
+    const localLower = localNameOf(tagLower);
     const parsedTag = parseOpeningTag(src, lt, tagNameRaw);
 
     if (!parsedTag.valid) {
-      if (CONTAINER_DANGEROUS_TAGS.has(tagLower) || tagLower === "style") {
-        i = findDangerousContainerEnd(src, lt + 1 + tagNameRaw.length, tagLower);
+      if (CONTAINER_DANGEROUS_TAGS.has(localLower) || localLower === "style") {
+        i = findDangerousContainerEnd(src, lt + 1 + tagNameRaw.length, localLower);
         continue;
       }
-      if (VOID_DANGEROUS_TAGS.has(tagLower)) {
+      if (VOID_DANGEROUS_TAGS.has(localLower)) {
         const nextGt = src.indexOf(">", lt + 1 + tagNameRaw.length);
         i = nextGt === -1 ? src.length : nextGt + 1;
         continue;
@@ -623,38 +886,59 @@ export function sanitizeSvg(rawSvg, { inline = false } = {}) {
       continue;
     }
 
-    if (VOID_DANGEROUS_TAGS.has(tagLower)) {
+    if (VOID_DANGEROUS_TAGS.has(localLower)) {
       i = parsedTag.endIdx;
       continue;
     }
 
-    if (CONTAINER_DANGEROUS_TAGS.has(tagLower)) {
+    if (CONTAINER_DANGEROUS_TAGS.has(localLower) || (tagLower.includes(":") && localLower === "style")) {
       if (parsedTag.selfClosing) {
         i = parsedTag.endIdx;
       } else {
-        i = findDangerousContainerEnd(src, parsedTag.endIdx, tagLower);
+        i = findDangerousContainerEnd(src, parsedTag.endIdx, localLower);
       }
       continue;
     }
 
-    if (tagLower === "style") {
-      const cleanOpen = serializeSanitizedTag(tagNameRaw, parsedTag.attrs, parsedTag.selfClosing);
+    if (localLower === "style") {
+      // Unprefixed <style>: never emit self-closing <style/> (HTML5 parser differential in <desc>/<title>/<foreignObject>)
       if (parsedTag.selfClosing) {
-        out.push(cleanOpen);
         i = parsedTag.endIdx;
         continue;
       }
-      const closeStyleRe = /<\/style(?=[\s/>])/gi;
+      const closeStyleRe = new RegExp(`<\\/${OPT_NS_PREFIX_PATTERN}style(?=[\\s/>])`, "gi");
       closeStyleRe.lastIndex = parsedTag.endIdx;
       const closeMatch = closeStyleRe.exec(src);
       if (!closeMatch) {
         i = src.length;
         continue;
       }
-      const closeEnd = scanHtml5EndTagClose(src, closeMatch.index + 7);
+      const closeEnd = scanHtml5EndTagClose(src, closeMatch.index + closeMatch[0].length);
       const cleanCss = sanitizeCssText(src.slice(parsedTag.endIdx, closeMatch.index));
-      out.push(cleanOpen, cleanCss, "</style>");
+      if (cleanCss.trim().length > 0) {
+        const cleanOpen = serializeSanitizedTag("style", parsedTag.attrs, false);
+        out.push(cleanOpen, cleanCss, "</style>");
+      }
       i = closeEnd;
+      continue;
+    }
+
+    // Disallow any prefixed tag or any unprefixed tag outside ALLOWED_ELEMENTS
+    if (tagLower.includes(":") || !ALLOWED_ELEMENTS.has(tagLower)) {
+      i = parsedTag.endIdx;
+      continue;
+    }
+
+    // Never emit self-closing <title/> or <desc/> (HTML5 integration-point / RCDATA differential)
+    if ((tagLower === "title" || tagLower === "desc") && parsedTag.selfClosing) {
+      i = parsedTag.endIdx;
+      continue;
+    }
+
+    // Expand self-closing non-void HTML container tags (<div/> -> <div></div>) so XML and HTML5 build identical trees
+    if (parsedTag.selfClosing && HTML_NON_VOID_ELEMENTS.has(tagLower)) {
+      out.push(serializeSanitizedTag(tagNameRaw, parsedTag.attrs, false), `</${tagNameRaw}>`);
+      i = parsedTag.endIdx;
       continue;
     }
 
