@@ -1,5 +1,5 @@
 // Pre-bundled offline @antv/infographic SSR engine for ShipGraphic.
-// Licenses and attributions: see ./antv-licenses.json and ../CREDITS.md.
+// Licenses and attributions: see ./THIRD_PARTY_NOTICES.txt, ./antv-licenses.json, and ../CREDITS.md.
 import { createRequire as __shipgraphicCreateRequire } from "node:module";
 const require = __shipgraphicCreateRequire(import.meta.url);
 globalThis.__shipgraphicBlockedFetchUrls = globalThis.__shipgraphicBlockedFetchUrls || [];

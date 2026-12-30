@@ -2,7 +2,7 @@
 
 `ShipGraphic` (`shipgraphic`, `https://github.com/Avalon-27reg/shipgraphic`) is released under the **MIT License** (Copyright (c) 2026 Avalon).
 
-ShipGraphic has zero runtime npm `dependencies` (`{}`). It distributes a pre-bundled offline SSR visualization engine (`vendor/antv-infographic-ssr.mjs`), permissive open-source fonts (`assets/fonts/`), and repository quality guards under their respective permissive licenses (`MIT`, `ISC`, `BSD-2-Clause`, `BSD-3-Clause`, `Unlicense`, `SIL Open Font License 1.1`), itemized below and machine-verified in [`vendor/antv-licenses.json`](./vendor/antv-licenses.json).
+ShipGraphic has zero runtime npm `dependencies` (`{}`). It distributes a pre-bundled offline SSR visualization engine (`vendor/antv-infographic-ssr.mjs`), permissive open-source fonts (`assets/fonts/`), and repository quality guards under their respective permissive licenses (`MIT`, `ISC`, `BSD-2-Clause`, `BSD-3-Clause`, `Unlicense`, `SIL Open Font License 1.1`), itemized below, machine-verified in [`vendor/antv-licenses.json`](./vendor/antv-licenses.json), and shipped with full copyright notices, permission conditions, and disclaimers in [`vendor/THIRD_PARTY_NOTICES.txt`](./vendor/THIRD_PARTY_NOTICES.txt).
 
 ---
 
@@ -27,7 +27,9 @@ ShipGraphic has zero runtime npm `dependencies` (`{}`). It distributes a pre-bun
 
 ## 3. Pre-Bundled Offline SSR Visualization Engine (`vendor/antv-infographic-ssr.mjs`)
 
-Generated deterministically via `scripts/build-vendor.mjs` (`esbuild` metafile audit -> `vendor/antv-licenses.json`):
+Generated deterministically via `scripts/build-vendor.mjs` (`esbuild` metafile audit -> [`vendor/antv-licenses.json`](./vendor/antv-licenses.json) and [`vendor/THIRD_PARTY_NOTICES.txt`](./vendor/THIRD_PARTY_NOTICES.txt)).
+
+- **Full License Texts, Copyrights & Disclaimers (`68` bundled packages):** Shipped in [`vendor/THIRD_PARTY_NOTICES.txt`](./vendor/THIRD_PARTY_NOTICES.txt) (included in every npm package tarball under `vendor/`) covering all `MIT`, `ISC`, `BSD-2-Clause`, `BSD-3-Clause`, and `Unlicense` modules listed below. Each permissive license grants redistribution in source and bundled form subject to retaining the copyright notice, permission conditions, and standard no-warranty disclaimer reproduced verbatim in [`vendor/THIRD_PARTY_NOTICES.txt`](./vendor/THIRD_PARTY_NOTICES.txt).
 
 ### MIT Licensed Packages
 

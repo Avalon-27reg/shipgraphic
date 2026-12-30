@@ -116,10 +116,10 @@ ShipGraphic forma parte de una línea de productos open-source para ingeniería 
 |---|---|---|
 | **[ShipSense](https://github.com/Avalon-27reg/shipsense)** | Toolkit CLI sin dependencias, 66 reglas de producción, guardianes mecánicos de código y 19 skills portables | Disponible (MIT) |
 | **[ShipQueue](https://github.com/Avalon-27reg/shipqueue)** | Arnés autónomo multimodelo y cola de entregas que ejecuta planes auditados de ShipSense | Disponible (MIT) |
-| **ShipBench** | Benchmark visual de dos niveles en TypeScript con tests ocultos, verificación offline en Playwright y tarjetas Before/After | Toolkit complementario |
-| **Founder-Mastery** | Consejo asesor no técnico para fundadores (copywriting, visibilidad GEO en IA, gestión, RR.HH., operaciones, finanzas) y paquete `.docx` | Toolkit complementario |
+| **[ShipBench](https://github.com/Avalon-27reg/ship-bench)** | Benchmark visual de dos niveles en TypeScript con tests ocultos, verificación offline en Playwright y tarjetas Before/After | Disponible (MIT) |
+| **[Founder-Mastery](https://github.com/Avalon-27reg/founder-mastery)** | Consejo asesor no técnico para fundadores (copywriting, visibilidad GEO en IA, gestión, RR.HH., operaciones, finanzas) y paquete `.docx` | Disponible (MIT) |
 | **ShipGraphic** | CLI sin dependencias de infografías vectoriales SVG, HTML y PNG a partir de un DSL de texto compacto | Este repositorio (MIT) |
-| **Local-Agent-Kit** | Puentes de infraestructura para agentes locales vLLM/Qwen (límite de imágenes multimodal, proxy de cabeceras y control remoto móvil en Telegram) | Toolkit complementario |
+| **[Local-Agent-Kit](https://github.com/Avalon-27reg/local-agent-kit)** | Puentes de infraestructura para agentes locales vLLM/Qwen (límite de imágenes multimodal, proxy de cabeceras y control remoto móvil en Telegram) | Disponible (MIT) |
 
 ---
 

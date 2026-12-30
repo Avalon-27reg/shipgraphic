@@ -116,10 +116,10 @@ ShipGraphic 是围绕严谨 AI 辅助工程构建的开源产品线成员：
 |---|---|---|
 | **[ShipSense](https://github.com/Avalon-27reg/shipsense)** | 零依赖 CLI 工具集、66 条生产工程规则、机械化代码守卫与 19 个可移植智能体技能 | 已发布 (MIT) |
 | **[ShipQueue](https://github.com/Avalon-27reg/shipqueue)** | 自主多模型交付编排框架与发布队列，按阶段执行经审计的 ShipSense 技术计划 | 已发布 (MIT) |
-| **ShipBench** | 结合隐藏测试、离线 Playwright 校验与 Before/After 评分卡的双层 TypeScript 编码智能体基准 | 生态配套工具 |
-| **Founder-Mastery** | 面向创始人的非代码顾问委员会（文案、GEO 搜索可见性、管理、HR、服务运营、财务）与 `.docx` 交付包 | 生态配套工具 |
+| **[ShipBench](https://github.com/Avalon-27reg/ship-bench)** | 结合隐藏测试、离线 Playwright 校验与 Before/After 评分卡的双层 TypeScript 编码智能体基准 | 已发布 (MIT) |
+| **[Founder-Mastery](https://github.com/Avalon-27reg/founder-mastery)** | 面向创始人的非代码顾问委员会（文案、GEO 搜索可见性、管理、HR、服务运营、财务）与 `.docx` 交付包 | 已发布 (MIT) |
 | **ShipGraphic** | 基于紧凑文本 DSL 的零依赖离线矢量 SVG、HTML 与 PNG 信息图生成器 | 本仓库 (MIT) |
-| **Local-Agent-Kit** | 本地 vLLM/Qwen 编码智能体基础设施桥接套件（多模态图片限流、请求头代理与移动端语音 Telegram 遥控器） | 生态配套工具 |
+| **[Local-Agent-Kit](https://github.com/Avalon-27reg/local-agent-kit)** | 本地 vLLM/Qwen 编码智能体基础设施桥接套件（多模态图片限流、请求头代理与移动端语音 Telegram 遥控器） | 已发布 (MIT) |
 
 ---
 

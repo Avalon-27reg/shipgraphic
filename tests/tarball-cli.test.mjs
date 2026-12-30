@@ -79,6 +79,7 @@ test("npm pack tarball enforces strict files whitelist and runs zero-dependency 
     "package/src/png-cdp.mjs",
     "package/vendor/antv-infographic-ssr.mjs",
     "package/vendor/antv-licenses.json",
+    "package/vendor/THIRD_PARTY_NOTICES.txt",
     "package/assets/fonts/OFL.txt",
     "package/assets/fonts/montserrat-cyrillic-wght.woff2",
     "package/assets/fonts/montserrat-latin-wght.woff2",

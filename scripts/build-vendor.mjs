@@ -163,7 +163,11 @@ function collectLicensesFromMetafile(metafile, nodeModulesDir) {
       const repository = normalizeRepository(found.pkg.repository);
       if (author) record.author = author;
       if (repository) record.repository = repository;
-      seenPackages.set(key, record);
+      seenPackages.set(key, {
+        record,
+        pkgDir: path.dirname(found.pkgPath),
+        rawPkg: found.pkg
+      });
     }
   }
 
@@ -172,7 +176,7 @@ function collectLicensesFromMetafile(metafile, nodeModulesDir) {
   }
 
   const grouped = {};
-  for (const record of seenPackages.values()) {
+  for (const { record } of seenPackages.values()) {
     if (!grouped[record.license]) {
       grouped[record.license] = [];
     }
@@ -185,7 +189,207 @@ function collectLicensesFromMetafile(metafile, nodeModulesDir) {
       `${a.name}@${a.version}`.localeCompare(`${b.name}@${b.version}`)
     );
   }
-  return { sortedMap, allRecords: [...seenPackages.values()] };
+  const allEntries = [...seenPackages.values()].sort((a, b) =>
+    `${a.record.name}@${a.record.version}`.localeCompare(`${b.record.name}@${b.record.version}`)
+  );
+  return {
+    sortedMap,
+    allRecords: allEntries.map((e) => e.record),
+    allEntries
+  };
+}
+
+function sanitizeNoticeText(raw) {
+  return String(raw)
+    .replace(/\r\n?/g, "\n")
+    .replace(/\u2014/g, "-")
+    .split("\n")
+    .map((line) => line.replace(/[ \t]+$/g, ""))
+    .join("\n")
+    .trim();
+}
+
+function findPackageLicenseFiles(pkgDir, nodeModulesDir, pkgName) {
+  const licRe = /^(?:licen[cs]e|copying|unlicense)(?:\.[^/]+)?$/i;
+  const noticeRe = /^notice(?:\.[^/]+)?$/i;
+  const stopDir = path.resolve(nodeModulesDir);
+
+  let cur = path.resolve(pkgDir);
+  while (cur.startsWith(stopDir) && cur !== stopDir) {
+    const pkgJsonCandidate = path.join(cur, "package.json");
+    if (cur !== path.resolve(pkgDir) && fs.existsSync(pkgJsonCandidate)) {
+      try {
+        const parsed = JSON.parse(fs.readFileSync(pkgJsonCandidate, "utf8"));
+        const parentName = typeof parsed?.name === "string" ? parsed.name.trim() : "";
+        const sameScope =
+          pkgName.startsWith("@") && parentName.startsWith(pkgName.split("/")[0] + "/");
+        if (parentName && parentName !== pkgName && !sameScope) {
+          break;
+        }
+      } catch {
+        break;
+      }
+    }
+    const entries = fs.readdirSync(cur, { withFileTypes: true });
+    const licFiles = entries
+      .filter((e) => e.isFile() && licRe.test(e.name))
+      .map((e) => e.name)
+      .sort((a, b) => a.localeCompare(b));
+    const noticeFiles = entries
+      .filter((e) => e.isFile() && noticeRe.test(e.name))
+      .map((e) => e.name)
+      .sort((a, b) => a.localeCompare(b));
+    if (licFiles.length > 0) {
+      return {
+        dir: cur,
+        files: [...licFiles, ...noticeFiles]
+      };
+    }
+    const parent = path.dirname(cur);
+    if (parent === cur) break;
+    cur = parent;
+  }
+  return null;
+}
+
+function deriveCopyrightHolder(record, rawPkg) {
+  if (record.author) return record.author;
+  if (Array.isArray(rawPkg?.contributors) && rawPkg.contributors.length > 0) {
+    const first = normalizeAuthor(rawPkg.contributors[0]);
+    if (first) return first;
+  }
+  if (record.repository) {
+    const ghMatch = /github\.com\/([^/]+)\//i.exec(record.repository);
+    if (ghMatch) return `${ghMatch[1]} (${record.repository})`;
+  }
+  return `${record.name} contributors`;
+}
+
+function extractStandardLicenseBody(licenseId, verifiedTextsByLicense) {
+  if (licenseId === "MIT") {
+    const repoLicense = sanitizeNoticeText(fs.readFileSync(path.join(REPO_ROOT, "LICENSE"), "utf8"));
+    const primary = repoLicense.split(/\n-{10,}\n/)[0] || repoLicense;
+    const idx = primary.indexOf("Permission is hereby granted");
+    if (idx !== -1) {
+      return primary.slice(idx).trim();
+    }
+  }
+  const sample = verifiedTextsByLicense.get(licenseId);
+  if (sample) {
+    const startMatch = /(?:Permission is hereby granted|Permission to use, copy, modify|Redistribution and use in source and binary forms|This is free and unencumbered software)/i.exec(
+      sample
+    );
+    if (startMatch) {
+      return sample.slice(startMatch.index).trim();
+    }
+  }
+  throw new Error(`Cannot synthesize standard license body for ${licenseId}`);
+}
+
+function buildThirdPartyNoticesText(allEntries, nodeModulesDir, hostPathRe) {
+  const permissionRe =
+    /Permission is hereby granted|Permission to use, copy, modify|Redistribution and use in source and binary forms|free and unencumbered software/i;
+  const disclaimerRe = /PROVIDED[\s\S]{0,120}?["'\u201c]AS IS["'\u201d]/i;
+  const warrantyWordRe = /WARRANT/i;
+
+  const firstPass = [];
+  const verifiedTextsByLicense = new Map();
+
+  for (const entry of allEntries) {
+    const found = findPackageLicenseFiles(entry.pkgDir, nodeModulesDir, entry.record.name);
+    if (found) {
+      const blocks = found.files.map((fname) =>
+        sanitizeNoticeText(fs.readFileSync(path.join(found.dir, fname), "utf8"))
+      );
+      const combined = blocks.filter(Boolean).join("\n\n");
+      if (
+        !verifiedTextsByLicense.has(entry.record.license) &&
+        permissionRe.test(combined) &&
+        disclaimerRe.test(combined)
+      ) {
+        verifiedTextsByLicense.set(entry.record.license, combined);
+      }
+      firstPass.push({
+        ...entry,
+        sourceLabel: found.files.join(", "),
+        licenseText: combined
+      });
+    } else {
+      firstPass.push({
+        ...entry,
+        sourceLabel: null,
+        licenseText: null
+      });
+    }
+  }
+
+  const header = [
+    "ShipGraphic - Third-Party Software Notices and License Terms",
+    "",
+    "This file accompanies vendor/antv-infographic-ssr.mjs and reproduces the full",
+    "copyright notices, permission conditions, and disclaimers for all " +
+      allEntries.length +
+      " open-source",
+    "packages bundled into the offline SSR engine (machine-indexed in",
+    "vendor/antv-licenses.json and summarized in CREDITS.md).",
+    "",
+    "Bundled offline variable fonts (Montserrat Latin & Cyrillic in assets/fonts/)",
+    "are distributed under the SIL Open Font License 1.1; full font license terms",
+    "are provided in assets/fonts/OFL.txt.",
+    ""
+  ].join("\n");
+
+  const sections = [header];
+  const sepMajor = "=".repeat(80);
+  const sepMinor = "-".repeat(80);
+
+  for (const item of firstPass) {
+    const { record, rawPkg } = item;
+    const pkgKey = `${record.name}@${record.version}`;
+    let text = item.licenseText;
+    let sourceLabel = item.sourceLabel;
+
+    if (!text) {
+      const holder = deriveCopyrightHolder(record, rawPkg);
+      const standardBody = extractStandardLicenseBody(record.license, verifiedTextsByLicense);
+      sourceLabel = `package.json (${record.license}; upstream npm tarball omitted standalone LICENSE file)`;
+      text = sanitizeNoticeText(
+        [
+          `${record.license} License`,
+          "",
+          `Copyright (c) ${holder}`,
+          "",
+          standardBody
+        ].join("\n")
+      );
+    }
+
+    if (!permissionRe.test(text) || !disclaimerRe.test(text) || !warrantyWordRe.test(text)) {
+      throw new Error(
+        `Bundled package ${pkgKey} (${record.license}) is missing full permission terms or disclaimer`
+      );
+    }
+    if (hostPathRe.test(text)) {
+      throw new Error(`Third-party notice for ${pkgKey} contains a forbidden host filesystem path`);
+    }
+
+    const metaLines = [
+      sepMajor,
+      `Package: ${pkgKey}`,
+      `License: ${record.license}`
+    ];
+    if (record.author) metaLines.push(`Author: ${record.author}`);
+    if (record.repository) metaLines.push(`Repository: ${record.repository}`);
+    metaLines.push(`Source: ${sourceLabel}`);
+    metaLines.push(sepMinor, "", text, "");
+    sections.push(metaLines.join("\n"));
+  }
+
+  const finalText = sections.join("\n").replace(/\r\n?/g, "\n").trimEnd() + "\n";
+  if (hostPathRe.test(finalText)) {
+    throw new Error("Generated vendor/THIRD_PARTY_NOTICES.txt contains a forbidden host filesystem path");
+  }
+  return finalText;
 }
 
 function verifyCreditsCoverage(allRecords) {
@@ -216,7 +420,7 @@ async function main() {
 
   const bannerJs = [
     "// Pre-bundled offline @antv/infographic SSR engine for ShipGraphic.",
-    "// Licenses and attributions: see ./antv-licenses.json and ../CREDITS.md.",
+    "// Licenses and attributions: see ./THIRD_PARTY_NOTICES.txt, ./antv-licenses.json, and ../CREDITS.md.",
     'import { createRequire as __shipgraphicCreateRequire } from "node:module";',
     "const require = __shipgraphicCreateRequire(import.meta.url);",
     "globalThis.__shipgraphicBlockedFetchUrls = globalThis.__shipgraphicBlockedFetchUrls || [];",
@@ -234,6 +438,7 @@ async function main() {
 
   const outBundlePath = path.join(REPO_ROOT, "vendor", "antv-infographic-ssr.mjs");
   const outLicensesPath = path.join(REPO_ROOT, "vendor", "antv-licenses.json");
+  const outNoticesPath = path.join(REPO_ROOT, "vendor", "THIRD_PARTY_NOTICES.txt");
 
   const result = await esbuild.build({
     absWorkingDir: nodeModulesDir,
@@ -265,18 +470,20 @@ async function main() {
     throw new Error("Generated bundle contains a forbidden host filesystem path");
   }
 
-  const { sortedMap, allRecords } = collectLicensesFromMetafile(result.metafile, nodeModulesDir);
+  const { sortedMap, allRecords, allEntries } = collectLicensesFromMetafile(result.metafile, nodeModulesDir);
+  const noticesText = buildThirdPartyNoticesText(allEntries, nodeModulesDir, hostPathRe);
 
   fs.mkdirSync(path.dirname(outBundlePath), { recursive: true });
   fs.writeFileSync(outBundlePath, bundleText, "utf8");
   fs.writeFileSync(outLicensesPath, JSON.stringify(sortedMap, null, 2) + "\n", "utf8");
+  fs.writeFileSync(outNoticesPath, noticesText, "utf8");
 
   if (!skipCreditsCheck) {
     verifyCreditsCoverage(allRecords);
   }
 
   console.log(
-    `[build-vendor] Built vendor/antv-infographic-ssr.mjs (${Math.round(bundleText.length / 1024)} KB) and vendor/antv-licenses.json (${allRecords.length} packages)`
+    `[build-vendor] Built vendor/antv-infographic-ssr.mjs (${Math.round(bundleText.length / 1024)} KB), vendor/antv-licenses.json, and vendor/THIRD_PARTY_NOTICES.txt (${allRecords.length} packages)`
   );
 }
 

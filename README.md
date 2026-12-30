@@ -116,10 +116,10 @@ ShipGraphic is part of an open-source product line for disciplined AI-assisted e
 |---|---|---|
 | **[ShipSense](https://github.com/Avalon-27reg/shipsense)** | Zero-dependency CLI toolkit, 66 production field rules, mechanical code guards, and 19 portable agent skills | Live (MIT) |
 | **[ShipQueue](https://github.com/Avalon-27reg/shipqueue)** | Autonomous multi-model delivery harness and release queue executing audited ShipSense plans | Live (MIT) |
-| **ShipBench** | Visual two-tier TypeScript coding agent benchmark with hidden tests, offline Playwright verification, and Before/After scorecards | Companion toolkit |
-| **Founder-Mastery** | Non-code founder advisory board (copywriting, GEO/AI search visibility, management, HR, service operations, finance) and `.docx` handover pack | Companion toolkit |
+| **[ShipBench](https://github.com/Avalon-27reg/ship-bench)** | Visual two-tier TypeScript coding agent benchmark with hidden tests, offline Playwright verification, and Before/After scorecards | Live (MIT) |
+| **[Founder-Mastery](https://github.com/Avalon-27reg/founder-mastery)** | Non-code founder advisory board (copywriting, GEO/AI search visibility, management, HR, service operations, finance) and `.docx` handover pack | Live (MIT) |
 | **ShipGraphic** | Zero-dependency vector SVG, HTML, and PNG infographic CLI driven from a compact text DSL | This repository (MIT) |
-| **Local-Agent-Kit** | Infrastructure bridges for local vLLM/Qwen coding agents (multimodal image cap, header proxy, and mobile voice/thread Telegram remote) | Companion toolkit |
+| **[Local-Agent-Kit](https://github.com/Avalon-27reg/local-agent-kit)** | Infrastructure bridges for local vLLM/Qwen coding agents (multimodal image cap, header proxy, and mobile voice/thread Telegram remote) | Live (MIT) |
 
 ---
 

@@ -44,13 +44,55 @@ test("zero runtime dependencies, ignore-scripts, 100% vendor license coverage in
 
   const licensesPath = path.join(REPO_ROOT, "vendor", "antv-licenses.json");
   const vendorBundlePath = path.join(REPO_ROOT, "vendor", "antv-infographic-ssr.mjs");
+  const noticesPath = path.join(REPO_ROOT, "vendor", "THIRD_PARTY_NOTICES.txt");
   const creditsPath = path.join(REPO_ROOT, "CREDITS.md");
   assert.ok(fs.existsSync(licensesPath), "Missing vendor/antv-licenses.json");
   assert.ok(fs.existsSync(vendorBundlePath), "Missing vendor/antv-infographic-ssr.mjs");
+  assert.ok(fs.existsSync(noticesPath), "Missing vendor/THIRD_PARTY_NOTICES.txt");
   assert.ok(fs.existsSync(creditsPath), "Missing CREDITS.md");
 
   const licenseMap = JSON.parse(fs.readFileSync(licensesPath, "utf8"));
   const credits = fs.readFileSync(creditsPath, "utf8");
+  const notices = fs.readFileSync(noticesPath, "utf8");
+  assert.equal(notices.includes("\r"), false, "vendor/THIRD_PARTY_NOTICES.txt must use LF line endings");
+  assert.match(
+    credits,
+    /vendor\/THIRD_PARTY_NOTICES\.txt/,
+    "CREDITS.md must link to vendor/THIRD_PARTY_NOTICES.txt"
+  );
+  assert.match(
+    notices,
+    /assets\/fonts\/OFL\.txt/,
+    "vendor/THIRD_PARTY_NOTICES.txt must reference assets/fonts/OFL.txt for bundled fonts"
+  );
+
+  // Verify every license family warranty disclaimer phrase appears in THIRD_PARTY_NOTICES.txt
+  assert.match(
+    notices,
+    /THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND/,
+    "Missing MIT/Unlicense warranty disclaimer in vendor/THIRD_PARTY_NOTICES.txt"
+  );
+  assert.match(
+    notices,
+    /THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES/,
+    "Missing ISC warranty disclaimer in vendor/THIRD_PARTY_NOTICES.txt"
+  );
+  assert.match(
+    notices,
+    /THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"/,
+    "Missing BSD-2-Clause / BSD-3-Clause warranty disclaimer in vendor/THIRD_PARTY_NOTICES.txt"
+  );
+
+  // Parse package sections in THIRD_PARTY_NOTICES.txt so each of the 68 packages is verified individually
+  const sectionByPkg = new Map();
+  const sectionBlocks = notices.split(/^={70,}\n/m).slice(1);
+  for (const block of sectionBlocks) {
+    const m = /^Package:\s*(\S+)\n/m.exec(block);
+    if (m) {
+      sectionByPkg.set(m[1], block);
+    }
+  }
+
   const licenseGroups = Object.entries(licenseMap);
   assert.ok(licenseGroups.length >= 1, "vendor/antv-licenses.json must not be empty");
 
@@ -66,9 +108,39 @@ test("zero runtime dependencies, ignore-scripts, 100% vendor license coverage in
         credits.includes(item.name),
         `CREDITS.md is missing attribution for bundled package ${item.name}`
       );
+      const pkgKey = `${item.name}@${item.version}`;
+      const pkgSection = sectionByPkg.get(pkgKey);
+      assert.ok(
+        pkgSection,
+        `vendor/THIRD_PARTY_NOTICES.txt is missing section for bundled package ${pkgKey}`
+      );
+      assert.match(
+        pkgSection,
+        /(?:THE SOFTWARE|THIS(?: SOFTWARE)?) IS PROVIDED[\s\S]{0,120}?["'\u201c]AS IS["'\u201d]/i,
+        `Section for ${pkgKey} in vendor/THIRD_PARTY_NOTICES.txt is missing warranty disclaimer`
+      );
     }
   }
-  assert.ok(totalBundledPackages >= 10, `Expected >= 10 bundled packages from metafile, got ${totalBundledPackages}`);
+  assert.equal(totalBundledPackages, 68, `Expected all 68 bundled packages from metafile, got ${totalBundledPackages}`);
+  assert.equal(
+    sectionByPkg.size,
+    totalBundledPackages,
+    `Expected ${totalBundledPackages} package notice sections, got ${sectionByPkg.size}`
+  );
+
+  // Verify npm pack --dry-run includes vendor/THIRD_PARTY_NOTICES.txt
+  const packDry = spawnSync("npm", ["pack", "--dry-run", "--json"], {
+    cwd: REPO_ROOT,
+    encoding: "utf8",
+    env: buildIsolatedEnv(ws)
+  });
+  assert.equal(packDry.status, 0, `npm pack --dry-run failed: ${packDry.stderr}`);
+  const packJson = JSON.parse(packDry.stdout);
+  const packedPaths = Array.isArray(packJson) && packJson[0]?.files ? packJson[0].files.map((f) => f.path) : [];
+  assert.ok(
+    packedPaths.includes("vendor/THIRD_PARTY_NOTICES.txt"),
+    "npm pack --dry-run must include vendor/THIRD_PARTY_NOTICES.txt"
+  );
   assert.match(credits, /Montserrat/);
   assert.match(credits, /SIL Open Font License/);
   assert.match(credits, /ShipSense/);
@@ -121,6 +193,9 @@ test("0 U+2014 em-dashes repo-wide, 0 Cyrillic in EN files, and 100% 4-language 
     assert.match(text, /ShipGraphic/);
     assert.match(text, /https:\/\/github\.com\/Avalon-27reg\/shipsense/);
     assert.match(text, /https:\/\/github\.com\/Avalon-27reg\/shipqueue/);
+    assert.match(text, /https:\/\/github\.com\/Avalon-27reg\/ship-bench/, `${name} must link to ship-bench`);
+    assert.match(text, /https:\/\/github\.com\/Avalon-27reg\/founder-mastery/, `${name} must link to founder-mastery`);
+    assert.match(text, /https:\/\/github\.com\/Avalon-27reg\/local-agent-kit/, `${name} must link to local-agent-kit`);
     assert.match(text, /ShipBench/);
     assert.match(text, /Founder-Mastery/);
     assert.match(text, /Local-Agent-Kit/);
@@ -129,8 +204,8 @@ test("0 U+2014 em-dashes repo-wide, 0 Cyrillic in EN files, and 100% 4-language 
     assert.doesNotMatch(text, /npx(?:\s+--yes)?\s+shipgraphic\b/, `${name} must not advertise bare npx shipgraphic`);
     assert.doesNotMatch(
       text,
-      /https:\/\/github\.com\/Avalon-27reg\/(?:ship-bench|founder-mastery|shipgraphic|local-agent-kit)/i,
-      `${name} must not link to unreleased companion repo URLs before Phase 5`
+      /Companion toolkit|Спутник экосистемы|生态配套工具|Toolkit complementario/,
+      `${name} must use live release status instead of pre-release companion placeholder`
     );
 
     if (name !== "README.ru.md") {

@@ -241,7 +241,7 @@ html,body{margin:0;padding:0;background:#ffffff}
 </style><body><div id="box">${inlineSvg}</div></body></html>`;
 }
 
-function createCdpClient(wsUrl) {
+export function createCdpClient(wsUrl) {
   if (typeof globalThis.WebSocket !== "function") {
     throw new RuntimeRenderError("Built-in global WebSocket is unavailable; Node.js >= 22.4.0 is required.");
   }
@@ -251,6 +251,7 @@ function createCdpClient(wsUrl) {
     let nextId = 1;
     const pending = new Map();
     const eventListeners = new Map();
+    const eventWaiters = new Set();
     let closed = false;
 
     const failAllPending = (err) => {
@@ -259,6 +260,12 @@ function createCdpClient(wsUrl) {
         rej(err);
       }
       pending.clear();
+      for (const waiter of eventWaiters) {
+        clearTimeout(waiter.timer);
+        waiter.off();
+        waiter.reject(err);
+      }
+      eventWaiters.clear();
     };
 
     ws.addEventListener("open", () => {
@@ -286,27 +293,38 @@ function createCdpClient(wsUrl) {
           return () => eventListeners.get(method)?.delete(handler);
         },
         waitForEvent(method, sessionId, timeoutMs = 15_000) {
+          if (closed) {
+            return Promise.reject(new RuntimeRenderError(`CDP connection closed before waiting for ${method}`));
+          }
           return new Promise((res, rej) => {
-            const timer = setTimeout(() => {
-              off();
-              rej(new RuntimeRenderError(`Timed out waiting for CDP event ${method}`));
-            }, timeoutMs);
-            const off = this.on(method, (params, msgSessionId) => {
+            const waiter = {
+              timer: null,
+              off: () => {},
+              reject: rej
+            };
+            waiter.off = this.on(method, (params, msgSessionId) => {
               if (sessionId && msgSessionId !== sessionId) return;
-              clearTimeout(timer);
-              off();
+              clearTimeout(waiter.timer);
+              eventWaiters.delete(waiter);
+              waiter.off();
               res(params);
             });
+            waiter.timer = setTimeout(() => {
+              eventWaiters.delete(waiter);
+              waiter.off();
+              rej(new RuntimeRenderError(`Timed out waiting for CDP event ${method}`));
+            }, timeoutMs);
+            eventWaiters.add(waiter);
           });
         },
         close() {
           closed = true;
+          failAllPending(new RuntimeRenderError("CDP WebSocket closed"));
           try {
             ws.close();
-          } catch {
-            // Ignore close error on already-closing socket
+          } catch (closeErr) {
+            void closeErr;
           }
-          failAllPending(new Error("CDP WebSocket closed"));
         }
       });
     });
@@ -560,6 +578,7 @@ export async function renderPngsWithCdp(
     for (const item of items) {
       const html = buildPngCaptureHtml(item.svg, fontCss);
       const loadFired = cdp.waitForEvent("Page.loadEventFired", sessionId, 15_000);
+      loadFired.catch(() => undefined);
       await cdp.send("Page.setDocumentContent", { frameId, html }, sessionId);
       await loadFired;
       // Allow Blink layout + embedded @font-face data-URI rasterization to settle
